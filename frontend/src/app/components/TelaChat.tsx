@@ -1044,8 +1044,6 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
       wsRef.current.send(JSON.stringify({ type: "typing-stop" }));
     }
     try {
-      const msg = await messagesApi.sendMessage(match.match_id, text);
-      setMessages((m) => [...m, msg]);
       await sendViaWsOrApi(text);
     } catch (err: any) {
       setNewMessage(text);
@@ -1070,10 +1068,8 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
     try {
       const res = await messagesApi.uploadMedia(file, "image", 24);
       setNewMessage("");
-      const msg = await messagesApi.sendMessage(match.match_id, res.text);
-      setMessages((m) => [...m, msg]);
-      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
       await sendViaWsOrApi(res.text);
+      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
     } catch (err: any) {
       showSendError(err?.message?.includes("fetch") ? "Sem ligação. A tentar novamente..." : `Erro ao enviar: ${err?.message || "tenta de novo"}`);
     } finally {
@@ -1093,10 +1089,8 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
     setUploading(true);
     try {
       const res = await messagesApi.uploadMedia(file, "video", 48);
-      const msg = await messagesApi.sendMessage(match.match_id, res.text);
-      setMessages((m) => [...m, msg]);
-      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
       await sendViaWsOrApi(res.text);
+      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
     } catch (err: any) {
       showSendError(err?.message?.includes("fetch") ? "Sem ligação. A tentar novamente..." : `Erro ao enviar: ${err?.message || "tenta de novo"}`);
     } finally {
@@ -1116,10 +1110,8 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
     setUploading(true);
     try {
       const res = await messagesApi.uploadMedia(file, "doc", 168);
-      const msg = await messagesApi.sendMessage(match.match_id, res.text);
-      setMessages((m) => [...m, msg]);
-      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
       await sendViaWsOrApi(res.text);
+      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
     } catch (err: any) {
       showSendError(err?.message?.includes("fetch") ? "Sem ligação. A tentar novamente..." : `Erro ao enviar: ${err?.message || "tenta de novo"}`);
     } finally {
@@ -1142,10 +1134,8 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
     setUploading(true);
     try {
       const res = await messagesApi.uploadMedia(file, type, isVideo ? 48 : 24);
-      const msg = await messagesApi.sendMessage(match.match_id, res.text);
-      setMessages((m) => [...m, msg]);
-      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
       await sendViaWsOrApi(res.text);
+      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
     } catch (err: any) {
       showSendError(err?.message?.includes("fetch") ? "Sem ligação. A tentar novamente..." : `Erro ao enviar: ${err?.message || "tenta de novo"}`);
     } finally {
@@ -1165,10 +1155,8 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
     setUploading(true);
     try {
       const res = await messagesApi.uploadMedia(file, "audio", 24);
-      const msg = await messagesApi.sendMessage(match.match_id, res.text);
-      setMessages((m) => [...m, msg]);
-      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
       await sendViaWsOrApi(res.text);
+      setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
     } catch (err: any) {
       showSendError(err?.message?.includes("fetch") ? "Sem ligação. A tentar novamente..." : `Erro ao enviar: ${err?.message || "tenta de novo"}`);
     } finally {
@@ -1222,10 +1210,8 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
         setUploading(true);
         try {
           const res = await messagesApi.uploadMedia(file, "audio", 24);
-          const msg = await messagesApi.sendMessage(match.match_id, res.text);
-          setMessages((m) => [...m, msg]);
-          setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
           await sendViaWsOrApi(res.text);
+          setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
         } catch (err: any) {
           showSendError(err?.message?.includes("fetch") ? "Sem ligação. A tentar novamente..." : `Erro ao enviar: ${err?.message || "tenta de novo"}`);
         } finally {

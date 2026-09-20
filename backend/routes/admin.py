@@ -1,5 +1,5 @@
 import json
-import os
+import secrets
 import asyncio
 from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException
@@ -9,13 +9,9 @@ from jose import jwt, JWTError
 from database import get_db, cleanup_old_data
 from notif_manager import notif_manager
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from config import ADMIN_USER as ADMIN_USERNAME, ADMIN_PASSWORD, ADMIN_ENABLED, SECRET_KEY, ALGORITHM
 
 router = APIRouter()
-
-ADMIN_USERNAME = os.getenv("ADMIN_USER", "Fbarata03")
-ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "marias66s3")
-SECRET_KEY = os.getenv("SECRET_KEY", "angotinder-super-secret-key-change-in-production-2024")
-ALGORITHM = "HS256"
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -44,7 +40,9 @@ class BroadcastRequest(BaseModel):
 
 @router.post("/login")
 async def admin_login(req: AdminLoginRequest):
-    if req.username != ADMIN_USERNAME or req.password != ADMIN_PASSWORD:
+    if not ADMIN_ENABLED:
+        raise HTTPException(status_code=503, detail="Painel de admin não configurado no servidor")
+    if not secrets.compare_digest(req.username, ADMIN_USERNAME) or not secrets.compare_digest(req.password, ADMIN_PASSWORD):
         raise HTTPException(status_code=401, detail="Credenciais inválidas")
 
     token = jwt.encode(

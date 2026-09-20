@@ -1,37 +1,44 @@
 import os
 import asyncio
 import json
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 import uvicorn
 
+import config
 from database import init_db, cleanup_old_data, cleanup_chat_files, get_pool, PG_EVENTS_CHANNEL, INSTANCE_ID
 from routes import auth, profiles, matches, messages, admin, notifications, safety, social, friends
 from notif_manager import notif_manager
 
-app = FastAPI(title="AngoTinder API", version="1.0.0")
 
-# CORS
-_default_origins = [
-    "http://localhost:5173",
-    "http://localhost:5174",
-    "http://127.0.0.1:5173",
-    "http://127.0.0.1:5174",
-    "https://angotinder.netlify.app",
-    "https://fbarata03.github.io",
-    "https://angotinder.me",
-    "https://www.angotinder.me",
-]
-_origins_env = os.getenv("ALLOWED_ORIGINS", "")
-_extra_origins = [o.strip() for o in _origins_env.split(",") if o.strip()]
-# Junta as origens da env var às default (sem duplicados) para o login social
-# nunca ficar bloqueado por CORS mesmo que a env var esteja incompleta.
-allowed_origins = list(dict.fromkeys(_default_origins + _extra_origins))
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    config.log_startup_warnings()
+    await init_db()
+    try:
+        await cleanup_old_data()
+        print("[cleanup] Limpeza inicial concluída")
+    except Exception as e:
+        print(f"[cleanup] Erro na limpeza inicial: {e}")
+    tasks = [
+        asyncio.create_task(daily_cleanup_task()),
+        asyncio.create_task(hourly_chat_files_cleanup_task()),
+        asyncio.create_task(pg_events_task()),
+    ]
+    try:
+        yield
+    finally:
+        for t in tasks:
+            t.cancel()
+
+
+app = FastAPI(title="AngoTinder API", version="1.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=allowed_origins,
+    allow_origins=config.ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -137,21 +144,6 @@ async def pg_events_task():
             except Exception:
                 pass
         await asyncio.sleep(2)
-
-
-@app.on_event("startup")
-async def startup():
-    await init_db()
-    # Limpeza inicial ao arrancar
-    try:
-        await cleanup_old_data()
-        print("[cleanup] Limpeza inicial concluída")
-    except Exception as e:
-        print(f"[cleanup] Erro na limpeza inicial: {e}")
-    # Inicia tarefa de limpeza periódica
-    asyncio.create_task(daily_cleanup_task())
-    asyncio.create_task(hourly_chat_files_cleanup_task())
-    asyncio.create_task(pg_events_task())
 
 
 @app.get("/api/health")

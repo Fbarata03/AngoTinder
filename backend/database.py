@@ -218,18 +218,22 @@ async def init_db():
                 incognito_mode INTEGER DEFAULT 0
             )
         """)
-        # Migrations: add columns if they don't exist yet (safe for existing DBs)
+        # Migrations: add columns if they don't exist yet (safe for existing DBs).
+        # Ordered so a table's own ALTERs come after every CREATE TABLE below has
+        # had a chance to run on a fresh DB (these run again harmlessly next boot).
         for col_sql in [
-            "ALTER TABLE matches ADD COLUMN IF NOT EXISTS type TEXT DEFAULT 'match'",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS latitude FLOAT DEFAULT NULL",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS longitude FLOAT DEFAULT NULL",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS last_active_at TIMESTAMP DEFAULT NOW()",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS incognito_mode INTEGER DEFAULT 0",
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS auth_provider TEXT DEFAULT 'email'",
+            "ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL",
             "ALTER TABLE messages ADD COLUMN IF NOT EXISTS deleted BOOLEAN DEFAULT FALSE",
             "ALTER TABLE messages ADD COLUMN IF NOT EXISTS read_at TIMESTAMP DEFAULT NULL",
             "ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to INTEGER DEFAULT NULL",
             "ALTER TABLE messages ADD COLUMN IF NOT EXISTS media_url TEXT DEFAULT NULL",
             "ALTER TABLE messages ADD COLUMN IF NOT EXISTS reaction TEXT DEFAULT NULL",
+            "ALTER TABLE swipes ADD COLUMN IF NOT EXISTS is_super BOOLEAN DEFAULT FALSE",
         ]:
             try:
                 await conn.execute(col_sql)
