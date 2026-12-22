@@ -51,7 +51,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const envBase = (import.meta as any).env?.VITE_API_URL as string | undefined;
     const isLocal = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
-    const base = envBase || (isLocal ? "/api" : "https://angotinder.onrender.com/api");
+    const base = envBase || (isLocal ? "/api" : "https://api.angotinder.me/api");
     const ping = () => fetch(`${base}/health`).catch(() => {});
     ping(); // ping imediato ao carregar
     const interval = setInterval(ping, 4 * 60 * 1000); // a cada 4 minutos (evita sleep do Render)

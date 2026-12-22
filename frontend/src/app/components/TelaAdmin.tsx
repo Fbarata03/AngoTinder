@@ -8,7 +8,7 @@ import {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const ENV_API = (import.meta as any).env?.VITE_API_URL as string | undefined;
-const DEFAULT_PROD_API = "https://angotinder.onrender.com/api";
+const DEFAULT_PROD_API = "https://api.angotinder.me/api";
 const BASE_URL = (() => {
   if (ENV_API) return ENV_API;
   if (typeof window === "undefined") return "/api";

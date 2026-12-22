@@ -1,7 +1,7 @@
 // API base URL - uses env var, then proxy in dev, then Render backend
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const ENV_BASE_URL = (import.meta as any).env?.VITE_API_URL as string | undefined;
-const DEFAULT_PROD_API = "https://angotinder.onrender.com/api";
+const DEFAULT_PROD_API = "https://api.angotinder.me/api";
 const BASE_URL = (() => {
   if (ENV_BASE_URL) return ENV_BASE_URL;
   if (typeof window === "undefined") return "/api";

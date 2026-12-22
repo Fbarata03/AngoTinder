@@ -4,7 +4,7 @@
   publish = "dist"
 
 [build.environment]
-  VITE_API_URL = "https://angotinder.onrender.com/api"
+  VITE_API_URL = "https://api.angotinder.me/api"
 
 [[redirects]]
   from   = "/*"

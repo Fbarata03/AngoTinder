@@ -18,7 +18,7 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
-        target: 'https://angotinder.onrender.com',
+        target: 'https://api.angotinder.me',
         changeOrigin: true,
         secure: true,
         ws: true,
