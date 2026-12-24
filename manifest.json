@@ -1,15 +1,18 @@
 {
   "name": "AngoTinder",
   "short_name": "AngoTinder",
-  "description": "O app de encontros mais popular de Angola",
+  "description": "App de encontros grátis para conhecer pessoas em Angola",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#000000",
+  "background_color": "#CE1126",
   "theme_color": "#CE1126",
   "orientation": "portrait",
   "scope": "/",
   "lang": "pt-AO",
-  "categories": ["social", "lifestyle"],
+  "categories": [
+    "social",
+    "lifestyle"
+  ],
   "icons": [
     {
       "src": "/favicon.svg",
@@ -21,13 +24,19 @@
       "src": "/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "screenshots": [
