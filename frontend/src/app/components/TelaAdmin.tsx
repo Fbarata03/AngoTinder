@@ -6,47 +6,10 @@ import {
   Megaphone, Send, Percent, BarChart2,
 } from "lucide-react";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const ENV_API = (import.meta as any).env?.VITE_API_URL as string | undefined;
-const DEFAULT_PROD_API = "https://api.angotinder.me/api";
-const BASE_URL = (() => {
-  if (ENV_API) return ENV_API;
-  if (typeof window === "undefined") return "/api";
-  const host = window.location.hostname;
-  return host === "localhost" || host === "127.0.0.1" ? "/api" : DEFAULT_PROD_API;
-})();
-const HTTP_BASE = BASE_URL.startsWith("http") ? BASE_URL.replace(/\/api\/?$/, "") : "";
-
-function resolvePhoto(url: string): string {
-  if (!url) return url;
-  if (url.startsWith("http")) return url;
-  if (HTTP_BASE && url.startsWith("/static/")) return `${HTTP_BASE}${url}`;
-  return url;
-}
-
-function adminRequest<T>(path: string, options?: RequestInit): Promise<T> {
-  const token = localStorage.getItem("admin_token");
-  return fetch(`${BASE_URL}/admin${path}`, {
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(options?.headers as Record<string, string> | undefined),
-    },
-    ...options,
-  }).then(async (res) => {
-    if (!res.ok) {
-      const err = await res.text();
-      // Only throw auth-specific error object so callers can detect 401/403
-      if (res.status === 401 || res.status === 403) {
-        const e = new Error(err || `HTTP ${res.status}`);
-        (e as any).status = res.status;
-        throw e;
-      }
-      throw new Error(err || `HTTP ${res.status}`);
-    }
-    return res.json() as Promise<T>;
-  });
-}
+import { adminRequest, resolvePhoto } from "../adminApi";
+import { ANGOLA_PROVINCES } from "./TelaRegisto";
+import { AdminSupportTab } from "./AdminSupportTab";
+import { AdminReportsTab } from "./AdminReportsTab";
 
 interface Stats {
   total_users: number;
@@ -123,13 +86,9 @@ interface ActivityEvent {
   ts: string;
 }
 
-type Tab = "dashboard" | "users" | "matches" | "activity";
+type Tab = "dashboard" | "support" | "reports" | "users" | "matches" | "activity";
 
-const ANGOLA_PROVINCES = [
-  "Luanda", "Benguela", "Huambo", "Bié", "Malanje", "Huíla", "Cunene",
-  "Cuando Cubango", "Moxico", "Lunda Norte", "Lunda Sul", "Uíge",
-  "Cuanza Norte", "Cuanza Sul", "Bengo", "Zaire", "Cabinda", "Namibe",
-];
+
 
 function timeAgo(ts: string): string {
   const diff = (Date.now() - new Date(ts).getTime()) / 1000;
@@ -181,6 +140,17 @@ export function TelaAdmin() {
   const [broadcastLoading, setBroadcastLoading] = useState(false);
 
   const [activeTab, setActiveTab] = useState<Tab>("dashboard");
+  const [inbox, setInbox] = useState<{ open_tickets: number; open_reports: number } | null>(null);
+  const loadInbox = useCallback(() => {
+    adminRequest<{ open_tickets: number; open_reports: number }>("/inbox-counts").then(setInbox).catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (!loggedIn) return;
+    loadInbox();
+    const id = setInterval(loadInbox, 30000);
+    window.addEventListener("angotinder:support_ticket", loadInbox);
+    return () => { clearInterval(id); window.removeEventListener("angotinder:support_ticket", loadInbox); };
+  }, [loggedIn, loadInbox]);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState("");
   const [cleanupLoading, setCleanupLoading] = useState(false);
@@ -429,6 +399,8 @@ export function TelaAdmin() {
   // ── Main panel ────────────────────────────────────────────────────────────
   const tabs: { id: Tab; label: string; count?: number }[] = [
     { id: "dashboard", label: "Dashboard" },
+    { id: "support", label: "Ajuda", count: inbox?.open_tickets || undefined },
+    { id: "reports", label: "Denúncias", count: inbox?.open_reports || undefined },
     { id: "users", label: "Utilizadores", count: usersData?.total },
     { id: "matches", label: "Matches", count: matchesData?.total },
     { id: "activity", label: "Atividade" },
@@ -456,6 +428,9 @@ export function TelaAdmin() {
           </div>
         </div>
         <div className="flex items-center gap-1">
+          <a href="/settings" className="h-8 px-3 flex items-center whitespace-nowrap text-white/60 hover:text-white text-xs font-bold transition-colors">
+            Voltar à app
+          </a>
           <button
             onClick={() => setShowBroadcast(true)}
             title="Enviar notificação a todos"
@@ -508,6 +483,11 @@ export function TelaAdmin() {
             <CheckCircle className="w-4 h-4 flex-shrink-0" />
             {successMsg}
           </div>
+        )}
+
+        {activeTab === "support" && <AdminSupportTab onChanged={loadInbox} />}
+        {activeTab === "reports" && (
+          <AdminReportsTab onChanged={loadInbox} onOpenUser={(id) => loadUserDetail(id)} />
         )}
 
         {/* ── DASHBOARD ── */}

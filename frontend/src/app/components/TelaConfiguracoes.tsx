@@ -1,166 +1,18 @@
 import { useState, useEffect } from "react";
-import { Settings, User, Bell, Shield, CreditCard, HelpCircle, LogOut, ChevronRight, Heart, MessageCircle, Crown, Eye, EyeOff, MapPin, Mail, Lock, X, Check, ExternalLink, Moon, Sun, Trash2, AlertTriangle } from "lucide-react";
+import { Settings, User, Bell, Shield, HelpCircle, LogOut, ChevronRight, Heart, MessageCircle, Eye, EyeOff, MapPin, Mail, Lock, X, Check, ExternalLink, Moon, Sun, Trash2, AlertTriangle, ShieldCheck } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Switch } from "./ui/switch";
 import { useNavigate } from "react-router";
+import { ScreenHeader, HeaderIconButton } from "./ScreenHeader";
 import { AfricanPattern } from "./AfricanPatterns";
 import { BottomNav } from "./BottomNav";
 import { motion, AnimatePresence } from "motion/react";
 import { useApp } from "../context";
-import { authApi } from "../api";
+import { authApi, supportApi } from "../api";
+import { HelpSheet } from "./HelpSheet";
 
 const SETTINGS_KEY = "angotinder_settings";
-const GOLD_KEY = "angotinder_gold";
-
-function isGoldActive(): boolean {
-  return localStorage.getItem(GOLD_KEY) === "true";
-}
-
-function activateGold() {
-  localStorage.setItem(GOLD_KEY, "true");
-}
-
-// Modal de assinatura Gold — segue nas redes sociais e fica com Gold para sempre
-function GoldModal({ onClose }: { onClose: () => void }) {
-  const [step, setStep] = useState<"intro" | "confirm">("intro");
-  const [checked, setChecked] = useState({ ig: false, tt: false, yt: false });
-  const allChecked = checked.ig && checked.tt && checked.yt;
-
-  const socials = [
-    {
-      key: "ig", label: "Instagram", handle: "@feliciano_barata",
-      url: "https://www.instagram.com/feliciano_barata",
-      color: "#E1306C",
-      icon: (
-        <svg viewBox="0 0 24 24" className="w-7 h-7" fill="none">
-          <defs>
-            <radialGradient id="ig-grad" cx="30%" cy="107%" r="150%">
-              <stop offset="0%" stopColor="#fdf497"/>
-              <stop offset="5%" stopColor="#fdf497"/>
-              <stop offset="45%" stopColor="#fd5949"/>
-              <stop offset="60%" stopColor="#d6249f"/>
-              <stop offset="90%" stopColor="#285AEB"/>
-            </radialGradient>
-          </defs>
-          <rect width="24" height="24" rx="6" fill="url(#ig-grad)"/>
-          <circle cx="12" cy="12" r="4.5" stroke="white" strokeWidth="1.8" fill="none"/>
-          <circle cx="17.5" cy="6.5" r="1" fill="white"/>
-          <rect x="3" y="3" width="18" height="18" rx="5" stroke="white" strokeWidth="1.5" fill="none"/>
-        </svg>
-      ),
-    },
-    {
-      key: "tt", label: "TikTok", handle: "@feliciano_barata",
-      url: "https://www.tiktok.com/@feliciano_barata",
-      color: "#010101",
-      icon: (
-        <svg viewBox="0 0 24 24" className="w-7 h-7" fill="white">
-          <rect width="24" height="24" rx="6" fill="#010101"/>
-          <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.69a8.18 8.18 0 0 0 4.78 1.52V6.78a4.85 4.85 0 0 1-1.01-.09z" fill="white"/>
-          <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.69a8.18 8.18 0 0 0 4.78 1.52V6.78a4.85 4.85 0 0 1-1.01-.09z" fill="#69C9D0" opacity="0.5"/>
-        </svg>
-      ),
-    },
-    {
-      key: "yt", label: "YouTube", handle: "@feliciano_barata",
-      url: "https://www.youtube.com/@feliciano_barata",
-      color: "#FF0000",
-      icon: (
-        <svg viewBox="0 0 24 24" className="w-7 h-7">
-          <rect width="24" height="24" rx="6" fill="#FF0000"/>
-          <path d="M21.8 8s-.2-1.4-.8-2c-.8-.8-1.6-.8-2-.9C16.8 5 12 5 12 5s-4.8 0-7 .1c-.4.1-1.3.1-2 .9-.6.6-.8 2-.8 2S2 9.6 2 11.2v1.5c0 1.6.2 3.2.2 3.2s.2 1.4.8 2c.8.8 1.8.8 2.2.8C6.8 19 12 19 12 19s4.8 0 7-.2c.4-.1 1.3-.1 2-.9.6-.6.8-2 .8-2s.2-1.6.2-3.2v-1.5C22 9.6 21.8 8 21.8 8z" fill="white" opacity="0.2"/>
-          <polygon points="10,8.5 10,15.5 16,12" fill="white"/>
-        </svg>
-      ),
-    },
-  ] as const;
-
-  const handleActivate = () => {
-    activateGold();
-    setStep("confirm");
-  };
-
-  return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-      <motion.div initial={{ scale: 0.85, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
-        exit={{ scale: 0.85, opacity: 0 }} transition={{ type: "spring", duration: 0.5 }}
-        className="w-full max-w-sm relative">
-
-        <button onClick={onClose} className="absolute -top-3 -right-3 z-10 w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-xl">
-          <X className="w-5 h-5 text-gray-800" />
-        </button>
-
-        <div className="bg-gradient-to-r from-secondary via-[#FFD700] to-[#FFA500] p-1 rounded-3xl shadow-2xl">
-          <div className="bg-gradient-to-br from-black via-[#1a0a00] to-black rounded-3xl p-6">
-
-            {step === "intro" ? (
-              <>
-                <div className="text-center mb-6">
-                  <div className="bg-gradient-to-br from-secondary to-[#FFD700] p-4 rounded-2xl inline-block mb-3">
-                    <Crown className="w-12 h-12 text-black" />
-                  </div>
-                  <h2 className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-secondary to-[#FFD700]">AngoTinder Gold</h2>
-                  <p className="text-white/70 text-sm mt-1">Likes ilimitados · Rewind · Super Likes · e mais!</p>
-                </div>
-
-                <div className="bg-white/5 rounded-2xl p-4 mb-5 border border-secondary/30">
-                  <p className="text-secondary font-black text-center text-sm mb-4">Para ativar o Gold GRÁTIS para sempre, segue nas redes sociais:</p>
-
-                  <div className="space-y-3">
-                    {socials.map(({ key, label, handle, url, color, icon }) => (
-                      <div key={key} className="flex items-center gap-3">
-                        <button
-                          onClick={() => { window.open(url, "_blank"); setChecked((c) => ({ ...c, [key]: true })); }}
-                          className="flex-1 flex items-center gap-3 rounded-xl p-3 text-left transition-all hover:opacity-80 active:scale-95"
-                          style={{ backgroundColor: color + "33", border: `2px solid ${checked[key] ? "#FFCD00" : color + "55"}` }}
-                        >
-                          <div className="flex-shrink-0">{icon}</div>
-                          <div className="flex-1">
-                            <p className="font-black text-white text-sm">{label}</p>
-                            <p className="text-white/60 text-xs">{handle}</p>
-                          </div>
-                          <ExternalLink className="w-4 h-4 text-white/40" />
-                        </button>
-                        <div className={`w-7 h-7 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-all ${checked[key] ? "bg-secondary border-secondary" : "border-white/30"}`}>
-                          {checked[key] && <Check className="w-4 h-4 text-black" />}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <Button
-                  onClick={handleActivate}
-                  disabled={!allChecked}
-                  className="w-full h-14 text-black font-black text-lg rounded-2xl shadow-xl disabled:opacity-40 disabled:cursor-not-allowed"
-                  style={{ background: allChecked ? "linear-gradient(to right, #FFCD00, #FFD700)" : undefined }}
-                >
-                  {allChecked ? "✅ Ativar Gold GRÁTIS!" : "Segue as 3 contas para ativar"}
-                </Button>
-              </>
-            ) : (
-              <div className="text-center py-4">
-                <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring" }}
-                  className="bg-gradient-to-br from-secondary to-[#FFD700] p-5 rounded-full inline-block mb-4">
-                  <Crown className="w-16 h-16 text-black" />
-                </motion.div>
-                <h2 className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-secondary to-[#FFD700] mb-2">Gold Ativado!</h2>
-                <p className="text-white/80 font-medium mb-1">Obrigado por seguir o Feliciano!</p>
-                <p className="text-white/50 text-sm mb-6">Aproveita o AngoTinder Gold para sempre</p>
-                <Button onClick={onClose} className="w-full h-12 bg-gradient-to-r from-secondary to-[#FFD700] text-black font-black rounded-2xl">
-                  Aproveitar o Gold 🔥
-                </Button>
-              </div>
-            )}
-          </div>
-        </div>
-      </motion.div>
-    </motion.div>
-  );
-}
-
 function loadSettings() {
   try {
     return JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
@@ -180,10 +32,21 @@ export function TelaConfiguracoes() {
     discovery: { showMe: true, globalMode: false, ...saved.discovery },
   });
 
-  const [showGold, setShowGold] = useState(false);
-  const [isGold, setIsGold] = useState(isGoldActive());
   const [showChangePw, setShowChangePw] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
+  const [adminError, setAdminError] = useState("");
+
+  const openAdminPanel = async () => {
+    setAdminError("");
+    try {
+      const { token } = await supportApi.openAdminSession();
+      localStorage.setItem("admin_token", token);
+      navigate("/admin");
+    } catch {
+      setAdminError("Não foi possível abrir o painel. Tenta outra vez.");
+    }
+  };
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem("angotinder_dark") === "true");
 
   // Apply dark mode
@@ -233,25 +96,23 @@ export function TelaConfiguracoes() {
   };
 
   const Section = ({ icon: Icon, title, children }: { icon: React.ElementType; title: string; children: React.ReactNode }) => (
-    <div className="mb-6">
-      <div className="flex items-center gap-2 mb-4 px-2">
-        <Icon className="w-5 h-5 text-primary" />
-        <h3 className="font-black text-lg">{title}</h3>
-      </div>
-      <div className="bg-card rounded-2xl border-4 border-primary/20 overflow-hidden">{children}</div>
-    </div>
+    <section className="mb-7" aria-label={title}>
+      <h2 className="px-1 mb-2 text-[15px] font-semibold text-foreground flex items-center gap-2">
+        <Icon className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
+        {title}
+      </h2>
+      <div className="bg-card rounded-2xl border border-border overflow-hidden">{children}</div>
+    </section>
   );
 
   const SwitchItem = ({ icon: Icon, label, description, value, onChange }: {
     icon: React.ElementType; label: string; description?: string; value: boolean; onChange: (v: boolean) => void;
   }) => (
-    <div className="flex items-center gap-4 p-5 border-b border-primary/10 last:border-0 hover:bg-secondary/5 transition-colors">
-      <div className="bg-gradient-to-br from-primary/10 to-secondary/10 p-3 rounded-xl">
-        <Icon className="w-5 h-5 text-primary" />
-      </div>
+    <div className="flex items-center gap-4 px-4 py-3.5 border-b border-border last:border-0 hover:bg-muted/60 transition-colors">
+      <Icon className="w-5 h-5 text-foreground/70 flex-shrink-0" aria-hidden="true" />
       <div className="flex-1 min-w-0">
-        <p className="font-black">{label}</p>
-        {description && <p className="text-sm text-muted-foreground font-medium">{description}</p>}
+        <p className="font-medium text-[15px]">{label}</p>
+        {description && <p className="text-[13px] text-muted-foreground font-normal">{description}</p>}
       </div>
       <Switch checked={value} onCheckedChange={onChange} />
     </div>
@@ -260,65 +121,28 @@ export function TelaConfiguracoes() {
   const NavItem = ({ icon: Icon, label, description, onClick }: {
     icon: React.ElementType; label: string; description?: string; onClick?: () => void;
   }) => (
-    <button onClick={onClick} className="w-full flex items-center gap-4 p-5 border-b border-primary/10 last:border-0 hover:bg-secondary/5 transition-colors text-left">
-      <div className="bg-gradient-to-br from-primary/10 to-secondary/10 p-3 rounded-xl">
-        <Icon className="w-5 h-5 text-primary" />
-      </div>
+    <button onClick={onClick} className="w-full flex items-center gap-4 px-4 py-3.5 border-b border-border last:border-0 hover:bg-muted/60 transition-colors text-left">
+      <Icon className="w-5 h-5 text-foreground/70 flex-shrink-0" aria-hidden="true" />
       <div className="flex-1 min-w-0">
-        <p className="font-black">{label}</p>
-        {description && <p className="text-sm text-muted-foreground font-medium truncate">{description}</p>}
+        <p className="font-medium text-[15px]">{label}</p>
+        {description && <p className="text-[13px] text-muted-foreground font-normal truncate">{description}</p>}
       </div>
       <ChevronRight className="w-5 h-5 text-muted-foreground flex-shrink-0" />
     </button>
   );
 
   return (
-    <div className="min-h-[100dvh] h-[100dvh] overflow-y-auto bg-gradient-to-br from-[#FFFBF0] via-[#FFF8E1] to-[#FFE4B5] dark:from-[#0b0b10] dark:via-[#101018] dark:to-[#1a1406] relative">
-      <AfricanPattern className="absolute top-0 right-0 w-96 h-96 text-primary opacity-5" />
-      <AfricanPattern className="absolute bottom-0 left-0 w-96 h-96 text-secondary opacity-5" />
+    <div className="min-h-[100dvh] h-[100dvh] overflow-y-auto bg-background relative">
 
-      <div className="relative bg-gradient-to-r from-[#CE1126] via-[#8B0000] to-black p-6 text-white shadow-xl">
-        <div className="max-w-4xl mx-auto">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="bg-gradient-to-br from-secondary to-[#FFD700] p-2 rounded-xl">
-                <Settings className="w-6 h-6 text-black" />
-              </div>
-              <h1 className="text-2xl font-black">Configurações</h1>
-            </div>
-            <button onClick={() => navigate("/profile")} className="p-2 hover:bg-white/20 rounded-xl transition-colors">
-              <User className="w-6 h-6" />
-            </button>
-          </div>
-          <p className="text-secondary mt-2 font-bold">Gerencie sua conta</p>
-        </div>
-      </div>
+      <ScreenHeader
+        title="Definições"
+        actions={<HeaderIconButton label="Editar perfil" onClick={() => navigate("/profile")}><User className="w-[22px] h-[22px]" /></HeaderIconButton>}
+      />
 
-      <div className="max-w-4xl mx-auto px-6 py-8 pb-32 relative z-10">
-        {/* Gold banner */}
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-8">
-          <div className="bg-gradient-to-r from-secondary via-[#FFD700] to-[#FFA500] p-1 rounded-2xl">
-            <div className="bg-gradient-to-br from-black via-[#1a0000] to-black p-6 rounded-2xl flex items-center gap-4">
-              <div className="bg-gradient-to-br from-secondary to-[#FFD700] p-3 rounded-2xl">
-                <Crown className="w-10 h-10 text-black" />
-              </div>
-              <div className="flex-1">
-                <h3 className="font-black text-xl text-white mb-1">AngoTinder Gold</h3>
-                {isGold
-                  ? <p className="text-secondary text-sm font-black">✅ Ativo — Aproveita ao máximo!</p>
-                  : <p className="text-white/80 text-sm font-medium">Likes ilimitados, Rewind, Super Likes e muito mais!</p>
-                }
-              </div>
-              {!isGold && (
-                <Button onClick={() => setShowGold(true)}
-                  className="bg-gradient-to-r from-secondary to-[#FFD700] text-black hover:opacity-90 font-black rounded-xl px-6">
-                  Assinar
-                </Button>
-              )}
-            </div>
-          </div>
-        </motion.div>
-
+      <div className="max-w-2xl mx-auto px-4 pt-5 pb-28">
+        <p className="mb-6 rounded-2xl bg-muted px-4 py-3 text-sm text-foreground/80 font-normal">
+          O AngoTinder é <strong className="font-semibold text-foreground">100% grátis</strong>: likes ilimitados, ver quem gostou de ti, voltar atrás e mensagens, sem assinaturas.
+        </p>
         {/* Account section with real data */}
         <Section icon={User} title="Conta">
           <NavItem
@@ -329,8 +153,8 @@ export function TelaConfiguracoes() {
           />
           <NavItem
             icon={Lock}
-            label="Alterar Senha"
-            description="Mude a sua senha de acesso"
+            label="Alterar senha"
+            description="Muda a tua senha de acesso"
             onClick={() => { setShowChangePw(true); setPwError(""); }}
           />
         </Section>
@@ -348,10 +172,10 @@ export function TelaConfiguracoes() {
                 initial={{ scale: 0.9, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.9, opacity: 0 }}
-                className="bg-card rounded-3xl p-8 w-full max-w-sm shadow-2xl"
+                className="bg-card rounded-2xl p-8 w-full max-w-sm shadow-2xl"
               >
                 <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-xl font-black">Alterar Senha</h3>
+                  <h3 className="text-xl font-bold">Alterar senha</h3>
                   <button onClick={() => setShowChangePw(false)} className="p-2 hover:bg-gray-100 rounded-xl">
                     <X className="w-5 h-5" />
                   </button>
@@ -362,7 +186,7 @@ export function TelaConfiguracoes() {
                     <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-3">
                       <Check className="w-8 h-8 text-green-600" />
                     </div>
-                    <p className="font-black text-green-600">Senha alterada com sucesso!</p>
+                    <p className="font-bold text-green-600">Senha alterada com sucesso!</p>
                   </div>
                 ) : (
                   <div className="space-y-4">
@@ -410,9 +234,9 @@ export function TelaConfiguracoes() {
                     <Button
                       onClick={handleChangePw}
                       disabled={pwLoading}
-                      className="w-full h-12 bg-gradient-to-r from-[#CE1126] to-[#8B0000] text-white font-black rounded-2xl"
+                      className="w-full h-12 bg-primary text-white font-bold rounded-2xl"
                     >
-                      {pwLoading ? "A alterar..." : "Alterar Senha"}
+                      {pwLoading ? "A alterar..." : "Alterar senha"}
                     </Button>
                   </div>
                 )}
@@ -428,50 +252,53 @@ export function TelaConfiguracoes() {
           <SwitchItem icon={MessageCircle} label="Mensagens" description="Receber notificações de novas mensagens"
             value={settings.notifications.messages}
             onChange={(v) => updateSettings({ ...settings, notifications: { ...settings.notifications, messages: v } })} />
-          <SwitchItem icon={Heart} label="Likes" description="Receber notificações quando alguém curtir você"
+          <SwitchItem icon={Heart} label="Likes" description="Avisar quando alguém gostar de ti"
             value={settings.notifications.likes}
             onChange={(v) => updateSettings({ ...settings, notifications: { ...settings.notifications, likes: v } })} />
         </Section>
 
         <Section icon={Shield} title="Privacidade">
-          <SwitchItem icon={MapPin} label="Mostrar Distância" description="Exibir distância no seu perfil"
+          <SwitchItem icon={MapPin} label="Mostrar distância" description="Mostrar a distância no teu perfil"
             value={settings.privacy.showDistance}
             onChange={(v) => updateSettings({ ...settings, privacy: { ...settings.privacy, showDistance: v } })} />
-          <SwitchItem icon={Eye} label="Mostrar Status Online" description="Permitir que outros vejam quando você está online"
+          <SwitchItem icon={Eye} label="Mostrar quando estou online" description="Os outros veem quando estás online"
             value={settings.privacy.showOnline}
             onChange={(v) => updateSettings({ ...settings, privacy: { ...settings.privacy, showOnline: v } })} />
-          <SwitchItem icon={EyeOff} label="Modo Incógnito" description="Apenas pessoas que você curtir verão seu perfil"
+          <SwitchItem icon={EyeOff} label="Modo incógnito" description="Só quem tu gostares vê o teu perfil"
             value={settings.privacy.incognito}
             onChange={(v) => updateSettings({ ...settings, privacy: { ...settings.privacy, incognito: v } })} />
         </Section>
 
         <Section icon={Heart} title="Descoberta">
-          <SwitchItem icon={Eye} label="Mostrar-me no AngoTinder" description="Desative para pausar sua conta"
+          <SwitchItem icon={Eye} label="Mostrar-me no AngoTinder" description="Desliga para pausar a tua conta"
             value={settings.discovery.showMe}
             onChange={(v) => updateSettings({ ...settings, discovery: { ...settings.discovery, showMe: v } })} />
-          <SwitchItem icon={MapPin} label="Modo Global" description="Veja pessoas de qualquer lugar"
+          <SwitchItem icon={MapPin} label="Modo global" description="Vê pessoas de qualquer província"
             value={settings.discovery.globalMode}
             onChange={(v) => updateSettings({ ...settings, discovery: { ...settings.discovery, globalMode: v } })} />
         </Section>
 
+        {currentUser?.is_admin && (
+          <Section icon={ShieldCheck} title="Administração">
+            <NavItem icon={ShieldCheck} label="Painel de administração"
+              description={adminError || "Pedidos de ajuda, denúncias, utilizadores e estatísticas"}
+              onClick={openAdminPanel} />
+          </Section>
+        )}
+
         <Section icon={Settings} title="Outros">
-          <NavItem icon={CreditCard} label="Gerenciar Assinatura"
-            description={isGold ? "✅ Gold Ativo" : "Segue nas redes e fica Gold grátis!"}
-            onClick={() => setShowGold(true)} />
-          <NavItem icon={HelpCircle} label="Central de Ajuda"
-            description="Suporte e perguntas frequentes"
-            onClick={() => window.open("https://www.instagram.com/feliciano_barata", "_blank")} />
-          <NavItem icon={Shield} label="Segurança e Privacidade"
+          <NavItem icon={HelpCircle} label="Ajuda"
+            description="Fala com a equipa do AngoTinder"
+            onClick={() => setShowHelp(true)} />
+          <NavItem icon={Shield} label="Segurança e privacidade"
             description="Gerir dados e conta"
             onClick={() => setShowPrivacy(true)} />
-          <div className="flex items-center gap-4 p-5 border-b border-primary/10 last:border-0 hover:bg-secondary/5 transition-colors cursor-pointer"
+          <div className="flex items-center gap-4 px-4 py-3.5 border-b border-border last:border-0 hover:bg-muted/60 transition-colors cursor-pointer"
             onClick={() => setDarkMode(!darkMode)}>
-            <div className="bg-gradient-to-br from-primary/10 to-secondary/10 p-3 rounded-xl">
-              {darkMode ? <Sun className="w-5 h-5 text-primary" /> : <Moon className="w-5 h-5 text-primary" />}
-            </div>
+            {darkMode ? <Sun className="w-5 h-5 text-foreground/70" /> : <Moon className="w-5 h-5 text-foreground/70" />}
             <div className="flex-1">
-              <p className="font-black">{darkMode ? "Modo Claro" : "Modo Noturno"}</p>
-              <p className="text-sm text-muted-foreground font-medium">{darkMode ? "Mudar para tema claro" : "Mudar para tema escuro"}</p>
+              <p className="font-medium text-[15px]">{darkMode ? "Modo claro" : "Modo escuro"}</p>
+              <p className="text-[13px] text-muted-foreground font-normal">{darkMode ? "Mudar para tema claro" : "Mudar para tema escuro"}</p>
             </div>
             <div className={`w-12 h-6 rounded-full transition-colors flex items-center px-1 ${darkMode ? "bg-primary" : "bg-gray-300"}`}>
               <div className={`w-4 h-4 rounded-full bg-white shadow transition-transform ${darkMode ? "translate-x-6" : "translate-x-0"}`} />
@@ -482,20 +309,21 @@ export function TelaConfiguracoes() {
         <Button
           onClick={() => { logout(); navigate("/"); }}
           variant="outline"
-          className="w-full h-14 border-4 border-primary/30 hover:border-primary hover:bg-primary/10 rounded-2xl font-black text-primary text-lg flex items-center justify-center gap-2"
+          className="w-full h-12 border border-border bg-card hover:bg-muted rounded-full font-semibold text-primary text-[15px] flex items-center justify-center gap-2"
         >
           <LogOut className="w-5 h-5" />
-          Sair da Conta
+          Terminar sessão
         </Button>
 
-        <p className="text-center text-sm text-muted-foreground mt-6 font-medium">AngoTinder v1.0.0</p>
+        <p className="text-center text-sm text-muted-foreground mt-6 font-normal">
+          AngoTinder v1.0.0 · criado por Feliciano Barata ·{" "}
+          <a href="https://angotinder.me/sobre/" className="underline underline-offset-2 hover:text-foreground">Sobre</a>
+        </p>
       </div>
 
-      {/* Gold Modal */}
+
       <AnimatePresence>
-        {showGold && (
-          <GoldModal onClose={() => { setShowGold(false); setIsGold(isGoldActive()); }} />
-        )}
+        {showHelp && <HelpSheet onClose={() => setShowHelp(false)} />}
       </AnimatePresence>
 
       {/* Security & Privacy Modal */}
@@ -505,11 +333,11 @@ export function TelaConfiguracoes() {
             className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
             <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
-              className="bg-card rounded-3xl w-full max-w-sm shadow-2xl overflow-hidden">
-              <div className="bg-gradient-to-r from-[#CE1126] via-[#8B0000] to-black p-6 flex items-center justify-between">
+              className="bg-card rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden">
+              <div className="bg-primary p-6 flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <Shield className="w-6 h-6 text-secondary" />
-                  <h3 className="text-xl font-black text-white">Segurança e Privacidade</h3>
+                  <h3 className="text-xl font-bold text-white">Segurança e privacidade</h3>
                 </div>
                 <button onClick={() => setShowPrivacy(false)} className="text-white/70 hover:text-white">
                   <X className="w-6 h-6" />
@@ -519,7 +347,7 @@ export function TelaConfiguracoes() {
                 <div className="bg-primary/5 rounded-2xl p-4 border-2 border-primary/20">
                   <div className="flex items-center gap-2 mb-2">
                     <Lock className="w-4 h-4 text-primary" />
-                    <p className="font-black text-sm">A tua conta está protegida</p>
+                    <p className="font-bold text-sm">A tua conta está protegida</p>
                   </div>
                   <p className="text-xs text-muted-foreground">Os teus dados são encriptados e nunca partilhados com terceiros.</p>
                 </div>
@@ -528,7 +356,7 @@ export function TelaConfiguracoes() {
                   className="w-full flex items-center gap-3 p-4 rounded-2xl border-2 border-primary/20 hover:bg-primary/5 transition-colors text-left">
                   <Lock className="w-5 h-5 text-primary" />
                   <div>
-                    <p className="font-black text-sm">Alterar Senha</p>
+                    <p className="font-bold text-sm">Alterar senha</p>
                     <p className="text-xs text-muted-foreground">Muda a palavra-passe da conta</p>
                   </div>
                   <ChevronRight className="w-4 h-4 text-muted-foreground ml-auto" />
@@ -537,7 +365,7 @@ export function TelaConfiguracoes() {
                 <div className="bg-yellow-50 rounded-2xl p-4 border-2 border-yellow-200">
                   <div className="flex items-center gap-2 mb-2">
                     <AlertTriangle className="w-4 h-4 text-yellow-600" />
-                    <p className="font-black text-sm text-yellow-800">Dados pessoais</p>
+                    <p className="font-bold text-sm text-yellow-800">Dados pessoais</p>
                   </div>
                   <p className="text-xs text-yellow-700">O AngoTinder guarda apenas o que colocas no perfil. Não acedemos aos teus contactos, mensagens privadas ou câmara sem permissão.</p>
                 </div>
@@ -545,9 +373,9 @@ export function TelaConfiguracoes() {
                 <div className="bg-red-50 rounded-2xl p-4 border-2 border-red-200">
                   <div className="flex items-center gap-2 mb-3">
                     <Trash2 className="w-4 h-4 text-red-600" />
-                    <p className="font-black text-sm text-red-800">Eliminar conta</p>
+                    <p className="font-bold text-sm text-red-800">Eliminar conta</p>
                   </div>
-                  <p className="text-xs text-red-700 mb-3">Para eliminar a tua conta, envia email para: <strong>suporte@angotinder.com</strong></p>
+                  <p className="text-xs text-red-700 mb-3">Para eliminar a tua conta, envia email para: <strong>suporte@angotinder.me</strong></p>
                 </div>
 
                 <div className="flex items-center justify-center gap-3 text-xs text-muted-foreground">
@@ -557,7 +385,7 @@ export function TelaConfiguracoes() {
                 </div>
 
                 <Button onClick={() => setShowPrivacy(false)}
-                  className="w-full h-12 bg-gradient-to-r from-[#CE1126] to-[#8B0000] text-white font-black rounded-2xl">
+                  className="w-full h-12 bg-primary text-white font-bold rounded-2xl">
                   Fechar
                 </Button>
               </div>

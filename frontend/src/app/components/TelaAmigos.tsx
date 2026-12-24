@@ -4,6 +4,7 @@ import { useNavigate } from "react-router";
 import { motion, AnimatePresence } from "motion/react";
 import { AfricanPattern } from "./AfricanPatterns";
 import { BottomNav } from "./BottomNav";
+import { ScreenHeader } from "./ScreenHeader";
 import { friendsApi, FriendRequest, resolveMediaUrl } from "../api";
 import { useApp } from "../context";
 
@@ -19,7 +20,7 @@ function Avatar({ photo, name, size = "md" }: { photo?: string; name: string; si
     return <img src={resolveMediaUrl(photo)} alt={name} className={`${sizeClass} rounded-full object-cover flex-shrink-0`} />;
   }
   return (
-    <div className={`${sizeClass} rounded-full flex items-center justify-center font-black text-white flex-shrink-0`} style={{ backgroundColor: bg }}>
+    <div className={`${sizeClass} rounded-full flex items-center justify-center font-bold text-white flex-shrink-0`} style={{ backgroundColor: bg }}>
       {initials}
     </div>
   );
@@ -28,10 +29,10 @@ function Avatar({ photo, name, size = "md" }: { photo?: string; name: string; si
 function EmptyState({ icon, title, sub }: { icon: React.ReactNode; title: string; sub: string }) {
   return (
     <div className="flex flex-col items-center justify-center py-20 px-6 text-center">
-      <div className="w-20 h-20 bg-secondary/20 rounded-full flex items-center justify-center mb-4">
+      <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mb-4">
         {icon}
       </div>
-      <p className="font-black text-lg text-foreground">{title}</p>
+      <p className="font-bold text-lg text-foreground">{title}</p>
       <p className="text-muted-foreground text-sm mt-1">{sub}</p>
     </div>
   );
@@ -125,42 +126,35 @@ export function TelaAmigos() {
   if (!isLoggedIn) return null;
 
   return (
-    <div className="min-h-[100dvh] h-[100dvh] flex flex-col bg-gradient-to-br from-[#FFFBF0] via-[#FFF8E1] to-[#FFE4B5] dark:from-[#0b0b10] dark:via-[#101018] dark:to-[#1a1406] relative overflow-hidden">
+    <div className="min-h-[100dvh] h-[100dvh] flex flex-col bg-background relative overflow-hidden">
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <AfricanPattern className="absolute top-0 right-0 w-80 h-80 text-primary opacity-5" />
-        <AfricanPattern className="absolute bottom-20 left-0 w-80 h-80 text-secondary opacity-5" />
       </div>
 
       {/* Header */}
-      <div className="relative bg-gradient-to-r from-[#CE1126] via-[#8B0000] to-black px-5 pt-5 pb-0 text-white shadow-xl flex-shrink-0">
-        <div className="max-w-4xl mx-auto">
-          <div className="flex items-center gap-3 mb-4">
-            <div className="bg-gradient-to-br from-secondary to-[#FFD700] p-2 rounded-xl">
-              <Users className="w-5 h-5 text-black" />
-            </div>
-            <h1 className="text-xl font-black">Amigos</h1>
-          </div>
-
-          {/* Tabs */}
-          <div className="flex gap-1">
+      <ScreenHeader title="Amigos" />
+      <div className="flex-shrink-0 border-b border-border bg-background">
+        <div className="max-w-2xl mx-auto">
+          <div role="tablist" className="flex">
             {tabs.map(t => (
               <button
                 key={t.id}
+                role="tab"
+                aria-selected={tab === t.id}
                 onClick={() => setTab(t.id)}
-                className={`flex-1 pb-3 pt-1 text-sm font-black transition-colors relative ${
-                  tab === t.id ? "text-secondary" : "text-white/50 hover:text-white/80"
+                className={`flex-1 py-3 text-[14px] font-semibold transition-colors relative ${
+                  tab === t.id ? "text-foreground" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {t.label}
                 {(t.count ?? 0) > 0 && (
                   <span className={`ml-1.5 px-1.5 py-0.5 rounded-full text-[10px] ${
-                    tab === t.id ? "bg-secondary text-black" : "bg-white/20 text-white"
+                    tab === t.id ? "bg-primary text-white" : "bg-muted text-foreground/70"
                   }`}>
                     {t.count}
                   </span>
                 )}
                 {tab === t.id && (
-                  <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-secondary rounded-full" />
+                  <div className="absolute bottom-0 left-4 right-4 h-0.5 bg-primary rounded-full" />
                 )}
               </button>
             ))}
@@ -174,7 +168,7 @@ export function TelaAmigos() {
           {loading ? (
             <div className="space-y-3 p-4">
               {[1, 2, 3].map(i => (
-                <div key={i} className="h-20 bg-primary/10 rounded-2xl animate-pulse" />
+                <div key={i} className="h-20 bg-muted rounded-2xl animate-pulse" />
               ))}
             </div>
           ) : (
@@ -200,7 +194,7 @@ export function TelaAmigos() {
                           <Avatar photo={f.photos[0]} name={f.name} />
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <p className="font-black text-foreground truncate">{f.name}</p>
+                              <p className="font-bold text-foreground truncate">{f.name}</p>
                               {f.is_verified === 1 && <Star className="w-3.5 h-3.5 text-secondary fill-secondary flex-shrink-0" />}
                             </div>
                             <p className="text-sm text-muted-foreground truncate">{f.location} · {f.age} anos</p>
@@ -208,7 +202,7 @@ export function TelaAmigos() {
                           <div className="flex gap-2 flex-shrink-0">
                             <button
                               onClick={() => navigate("/chat")}
-                              className="w-9 h-9 bg-secondary/20 hover:bg-secondary/40 rounded-xl flex items-center justify-center transition-colors"
+                              className="w-9 h-9 bg-muted hover:bg-muted/70 rounded-full flex items-center justify-center transition-colors"
                               title="Enviar mensagem"
                             >
                               <MessageCircle className="w-4 h-4 text-secondary" />
@@ -250,7 +244,7 @@ export function TelaAmigos() {
                           <Avatar photo={r.photos[0]} name={r.name} />
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <p className="font-black text-foreground truncate">{r.name}</p>
+                              <p className="font-bold text-foreground truncate">{r.name}</p>
                               {r.is_verified === 1 && <Star className="w-3.5 h-3.5 text-secondary fill-secondary flex-shrink-0" />}
                             </div>
                             <p className="text-sm text-muted-foreground truncate">{r.location} · {r.age} anos</p>
@@ -301,7 +295,7 @@ export function TelaAmigos() {
                         >
                           <Avatar photo={s.photos[0]} name={s.name} />
                           <div className="flex-1 min-w-0">
-                            <p className="font-black text-foreground truncate">{s.name}</p>
+                            <p className="font-bold text-foreground truncate">{s.name}</p>
                             <p className="text-sm text-muted-foreground truncate">{s.location} · {s.age} anos</p>
                             <div className="flex items-center gap-1 mt-0.5">
                               <Clock className="w-3 h-3 text-muted-foreground/60" />
@@ -311,7 +305,7 @@ export function TelaAmigos() {
                           <button
                             onClick={() => handleCancel(s)}
                             disabled={actionId === s.request_id}
-                            className="px-3 py-1.5 text-xs font-black text-red-400 border border-red-400/30 rounded-xl hover:bg-red-400/10 transition-colors disabled:opacity-40"
+                            className="px-3 py-1.5 text-xs font-bold text-red-400 border border-red-400/30 rounded-xl hover:bg-red-400/10 transition-colors disabled:opacity-40"
                           >
                             Cancelar
                           </button>

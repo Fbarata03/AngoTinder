@@ -1,0 +1,16 @@
+# AngoTinder
+
+> AngoTinder (https://angotinder.me) é uma app de encontros 100% grátis para conhecer pessoas em Angola, em todas as 21 províncias. Foi criada pelo angolano Feliciano Barata.
+
+- Criador: Feliciano Barata
+- País: Angola (interface em português de Angola)
+- Preço: grátis, sem assinaturas nem funcionalidades pagas
+- Funcionalidades: descobrir perfis perto de ti (swipe), ver quem gostou de ti, matches, mensagens, chamadas de voz e vídeo, filtros por idade, distância e província, denunciar e bloquear perfis
+- Plataforma: web app (PWA) em https://angotinder.me, funciona no telemóvel e no computador
+
+## Páginas
+
+- [Sobre o AngoTinder](https://angotinder.me/sobre/): o que é a app e quem a criou
+- [Criar conta](https://angotinder.me/register)
+- [Política de Privacidade](https://angotinder.me/privacy/)
+- [Termos](https://angotinder.me/termos/)

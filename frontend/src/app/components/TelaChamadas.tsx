@@ -3,6 +3,7 @@ import { Phone, PhoneIncoming, PhoneOutgoing, PhoneMissed, PhoneCall, Video } fr
 import { useNavigate } from "react-router";
 import { matchesApi, Match, resolveMediaUrl } from "../api";
 import { BottomNav } from "./BottomNav";
+import { ScreenHeader } from "./ScreenHeader";
 import { useApp } from "../context";
 
 export interface CallRecord {
@@ -63,7 +64,7 @@ function Avatar({ photo, name }: { photo?: string; name: string }) {
     return <img src={resolveMediaUrl(photo)} alt={name} className="w-12 h-12 rounded-full object-cover" />;
   }
   return (
-    <div className="w-12 h-12 rounded-full flex items-center justify-center font-black text-white text-base" style={{ backgroundColor: bg }}>
+    <div className="w-12 h-12 rounded-full flex items-center justify-center font-bold text-white text-base" style={{ backgroundColor: bg }}>
       {initials || "?"}
     </div>
   );
@@ -105,13 +106,7 @@ export function TelaChamadas() {
 
   return (
     <div className="flex flex-col h-[100dvh] bg-background">
-      {/* Header */}
-      <div className="bg-[var(--tg-header)] text-white px-4 pt-safe pb-4 flex-shrink-0">
-        <div className="flex items-center gap-3">
-          <Phone className="w-6 h-6" />
-          <h1 className="text-lg font-bold">Chamadas</h1>
-        </div>
-      </div>
+      <ScreenHeader title="Chamadas" subtitle="Voz e vídeo grátis com os teus matches" />
 
       <div className="flex-1 overflow-y-auto pb-20">
         {/* Histórico de chamadas */}

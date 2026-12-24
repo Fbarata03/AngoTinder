@@ -3,15 +3,16 @@ import {
   Heart, User, MessageCircle, Send, ArrowLeft, Sparkles, Star,
   Phone, Video, PhoneOff, VideoOff, Mic, MicOff, PhoneCall, Trash2, ImageIcon,
   CheckCheck, Smile, X as XIcon, Play, Pause, Volume2, VolumeX, RefreshCw,
-  Paperclip, FileText, Film,
+  Paperclip, FileText, Film, BadgeCheck,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { useNavigate, useLocation } from "react-router";
 import { AfricanPattern } from "./AfricanPatterns";
+import { ScreenHeader } from "./ScreenHeader";
 import { BottomNav } from "./BottomNav";
 import { motion, AnimatePresence } from "motion/react";
-import { matchesApi, messagesApi, notificationsApi, createChatSocket, resolveMediaUrl, Match, Message } from "../api";
+import { matchesApi, messagesApi, notificationsApi, profilesApi, createChatSocket, resolveMediaUrl, Match, Message, User as UserProfile } from "../api";
 import { useApp } from "../context";
 
 const TURN_URL = (import.meta as any).env?.VITE_TURN_URL as string | undefined;
@@ -188,7 +189,7 @@ function DocMessage({ url, filename, isOwn }: { url: string; filename: string; i
     <a href={url} download={filename} target="_blank" rel="noopener noreferrer"
       className="flex items-center gap-3 min-w-[180px] max-w-[240px] hover:opacity-75 transition-opacity">
       <div className={`${color} w-10 h-12 rounded-lg flex items-center justify-center flex-shrink-0 shadow-sm`}>
-        <span className="text-white text-xs font-black uppercase">{ext.slice(0, 4) || "DOC"}</span>
+        <span className="text-white text-xs font-bold uppercase">{ext.slice(0, 4) || "DOC"}</span>
       </div>
       <div className="flex-1 min-w-0">
         <p className={`text-sm font-bold truncate ${isOwn ? "text-white" : "text-foreground"}`}>{filename}</p>
@@ -214,7 +215,7 @@ function Avatar({ photo, name }: { photo?: string; name: string }) {
   }
 
   return (
-    <div className="w-full h-full flex items-center justify-center text-2xl font-black text-white" style={{ backgroundColor: bg }}>
+    <div className="w-full h-full flex items-center justify-center text-2xl font-bold text-white" style={{ backgroundColor: bg }}>
       {initials || "?"}
     </div>
   );
@@ -243,6 +244,7 @@ function ChatList({ onSelectMatch, autoOpenMatchId, selectedMatchId, hideMobileN
   const [onlineCount, setOnlineCount] = useState(0);
   const [unmatching, setUnmatching] = useState<string | null>(null);
   const [viewProfileMatch, setViewProfileMatch] = useState<Match | null>(null);
+  const [likers, setLikers] = useState<UserProfile[]>([]);
 
   const setSeen = useCallback((matchId: string, iso: string) => {
     setLastSeen((prev) => {
@@ -263,6 +265,7 @@ function ChatList({ onSelectMatch, autoOpenMatchId, selectedMatchId, hideMobileN
 
   const loadMatches = useCallback(() => {
     if (!isLoggedIn) return;
+    profilesApi.getLikes().then(setLikers).catch(() => { });
     matchesApi.getMatches()
       .then((m) => {
         setMatches(m);
@@ -310,59 +313,45 @@ function ChatList({ onSelectMatch, autoOpenMatchId, selectedMatchId, hideMobileN
   }, [isLoggedIn, loadMatches]);
 
   return (
-    <div className="h-full bg-gradient-to-br from-[#FFFBF0] via-[#FFF8E1] to-[#FFE4B5] dark:from-[#0b0b10] dark:via-[#101018] dark:to-[#1a1406] flex flex-col relative overflow-hidden">
-      <AfricanPattern className="absolute top-0 left-0 w-96 h-96 text-primary opacity-5" />
-      <AfricanPattern className="absolute bottom-0 right-0 w-96 h-96 text-secondary opacity-5" />
+    <div className="h-full bg-background flex flex-col relative overflow-hidden">
 
-      <div className="relative bg-gradient-to-r from-[#CE1126] via-[#8B0000] to-black p-6 text-white shadow-xl z-10">
-        <div className="max-w-4xl mx-auto">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="bg-gradient-to-br from-secondary to-[#FFD700] p-2 rounded-xl">
-              <MessageCircle className="w-6 h-6 text-black" />
-            </div>
-            <h1 className="text-2xl font-black">Matches</h1>
-          </div>
-          <div className="flex items-center gap-3 flex-wrap">
-            <div className="flex items-center gap-1.5">
-              <div className="w-2 h-2 bg-secondary rounded-full animate-pulse"></div>
-              <p className="text-secondary font-bold">{matches.length} {matches.length === 1 ? "conversa" : "conversas"}</p>
-            </div>
-            {onlineCount > 0 && (
-              <div className="flex items-center gap-1.5 bg-green-500/20 px-2 py-0.5 rounded-full border border-green-400/40">
-                <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse" />
-                <span className="text-green-300 text-xs font-black">{onlineCount} online</span>
-              </div>
-            )}
-            {unreadCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-secondary text-black text-xs font-black animate-pulse">
-                {unreadCount} nova{unreadCount > 1 ? "s" : ""}
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
+      <ScreenHeader
+        title="Mensagens"
+        subtitle={
+          loading ? "A carregar…" :
+          unreadCount > 0 ? `${unreadCount} ${unreadCount > 1 ? "conversas por ler" : "conversa por ler"}` :
+          `${matches.length} ${matches.length === 1 ? "match" : "matches"}`
+        }
+        className="z-10"
+      />
 
-      {matches.some((m) => !m.last_message) && (
-        <div className="p-4 border-b-4 border-secondary/30 bg-card/50 backdrop-blur-sm relative z-10 flex-shrink-0">
-          <div className="max-w-4xl mx-auto">
-            <h2 className="font-black text-sm mb-3 flex items-center gap-2 text-primary">
-              <Sparkles className="w-4 h-4 text-secondary" /> Novos Matches
-            </h2>
+      {(likers.length > 0 || matches.some((m) => !m.last_message)) && (
+        <div className="pt-4 pb-3 border-b border-border relative z-10 flex-shrink-0">
+          <div className="max-w-2xl mx-auto px-4">
+            <h2 className="font-semibold text-[15px] mb-3 text-foreground">Novos matches</h2>
             <div className="flex gap-4 overflow-x-auto pb-1">
+              {likers.length > 0 && (
+                <button type="button" onClick={() => navigate("/likes")} className="flex-shrink-0 text-center" aria-label={`${likers.length} ${likers.length === 1 ? "pessoa gostou" : "pessoas gostaram"} de ti`}>
+                  <div className="relative w-[68px] h-[68px] rounded-full overflow-hidden ring-2 ring-offset-2 ring-offset-background ring-secondary">
+                    {likers[0].photos[0] && <Avatar photo={likers[0].photos[0]} name={likers[0].name} />}
+                    <div className={`absolute inset-0 flex items-center justify-center ${likers[0].photos[0] ? "bg-black/45" : "bg-primary"}`}>
+                      <span className="text-white font-bold text-lg tabular-nums">{likers.length > 99 ? "99+" : likers.length}</span>
+                    </div>
+                  </div>
+                  <p className="text-[13px] mt-2 max-w-[68px] truncate font-semibold text-foreground">Likes</p>
+                </button>
+              )}
               {matches.filter((m) => !m.last_message).map((m, i) => (
                 <motion.button key={m.match_id} initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }}
                   transition={{ delay: i * 0.1 }}
                   onClick={() => { onSelectMatch(m); }}
                   className="flex-shrink-0 text-center">
                   <div className="relative">
-                    <div className={`w-16 h-16 rounded-full overflow-hidden border-4 ${selectedMatchId === m.match_id ? "border-secondary" : "border-secondary/60"} shadow-lg`}>
+                    <div className={`w-[68px] h-[68px] rounded-full overflow-hidden ring-2 ring-offset-2 ring-offset-background ${selectedMatchId === m.match_id ? "ring-primary" : "ring-primary/70"}`}>
                       <Avatar photo={m.photos[0]} name={m.name} />
                     </div>
-                    <div className="absolute -top-1 -right-1 w-5 h-5 bg-gradient-to-br from-primary to-[#8B0000] rounded-full border-2 border-white flex items-center justify-center shadow-lg">
-                      <Heart className="w-2.5 h-2.5 text-white fill-white" />
-                    </div>
                   </div>
-                  <p className="text-xs mt-1.5 max-w-[64px] truncate font-bold text-foreground">{m.name}</p>
+                  <p className="text-[13px] mt-2 max-w-[68px] truncate font-semibold text-foreground">{m.name}</p>
                 </motion.button>
               ))}
             </div>
@@ -371,64 +360,63 @@ function ChatList({ onSelectMatch, autoOpenMatchId, selectedMatchId, hideMobileN
       )}
 
       <div className={`flex-1 overflow-y-auto relative z-10 ${hideMobileNav ? "pb-4" : "pb-28 md:pb-4"}`}>
-        <div className="max-w-4xl mx-auto">
+        <div className="max-w-2xl mx-auto">
+          {matches.some((m) => !!m.last_message) && (
+            <h2 className="px-4 pt-4 pb-1 font-semibold text-[15px] text-foreground">Conversas</h2>
+          )}
           {loading && (
             <div className="text-center py-16">
-              <Heart className="w-16 h-16 text-primary animate-pulse mx-auto mb-4" />
-              <p className="text-muted-foreground font-medium">A carregar matches...</p>
+              <p className="text-muted-foreground font-medium">A carregar…</p>
             </div>
           )}
           {!loading && matches.length === 0 && (
             <div className="text-center py-16 px-6">
-              <div className="bg-gradient-to-br from-primary/10 to-secondary/10 w-32 h-32 rounded-full flex items-center justify-center mx-auto mb-6">
-                <Heart className="w-16 h-16 text-primary" />
+              <div className="w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-5">
+                <Heart className="w-9 h-9 text-primary" />
               </div>
-              <h3 className="text-2xl font-black text-foreground mb-2">Nenhum match ainda</h3>
-              <p className="text-muted-foreground font-medium">Continue a descobrir pessoas!</p>
+              <h3 className="font-display text-2xl font-bold tracking-[-0.02em] text-foreground mb-2">Ainda sem matches</h3>
+              <p className="text-muted-foreground font-normal max-w-xs mx-auto">Quando alguém de quem gostaste gostar de ti, a conversa aparece aqui.</p>
               <Button onClick={() => navigate("/discover")}
-                className="mt-6 bg-gradient-to-r from-primary to-[#8B0000] text-white font-black rounded-2xl px-8 py-3">
-                Descobrir Perfis
+                className="mt-6 h-12 rounded-full px-7 font-semibold">
+                Descobrir pessoas
               </Button>
             </div>
           )}
           {!loading && matches.length > 0 && !matches.some((m) => !!m.last_message) && (
             <div className="text-center py-10 px-6">
               <MessageCircle className="w-10 h-10 text-muted-foreground/40 mx-auto mb-3" />
-              <p className="text-muted-foreground text-sm font-medium">Clica num match acima para começar a falar!</p>
+              <p className="text-muted-foreground text-sm font-normal">Toca num match acima para começar a conversa.</p>
             </div>
           )}
           {matches.filter((m) => !!m.last_message).map((m, i) => (
             <motion.div key={m.match_id} initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}
               transition={{ delay: i * 0.05 }}
-              className={`border-b border-primary/10 flex items-center group ${selectedMatchId === m.match_id ? "bg-secondary/10 border-l-4 border-l-secondary" : ""}`}>
+              className={`flex items-center group ${selectedMatchId === m.match_id ? "bg-muted" : ""}`}>
               <button
                 onClick={() => { if (m.last_message_at) setSeen(m.match_id, m.last_message_at); onSelectMatch(m); }}
-                className="flex-1 p-4 hover:bg-card/70 transition-all flex items-center gap-4 text-left">
+                className="flex-1 min-w-0 px-4 py-3 hover:bg-muted/60 transition-colors flex items-center gap-3.5 text-left">
                 <div className="relative flex-shrink-0"
                   onClick={(e) => { e.stopPropagation(); setViewProfileMatch(m); }}>
-                  <div className="w-14 h-14 rounded-full overflow-hidden border-4 border-secondary/50 group-hover:border-secondary transition-all shadow-md cursor-pointer hover:opacity-80">
+                  <div className="w-14 h-14 rounded-full overflow-hidden cursor-pointer hover:opacity-90">
                     <Avatar photo={m.photos[0]} name={m.name} />
                   </div>
-                  {m.is_verified === 1 && <Star className="absolute -top-1 -right-1 w-4 h-4 text-secondary fill-secondary drop-shadow-lg" />}
-                  {isUnread(m) && (
-                    <div className="absolute -bottom-1 -left-1 w-4 h-4 bg-secondary rounded-full border-2 border-white shadow-lg animate-pulse" />
-                  )}
+                  {m.is_verified === 1 && <BadgeCheck className="absolute -bottom-0.5 -right-0.5 w-5 h-5 text-white fill-[#1C8CF0]" aria-label="Verificado" />}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between mb-1">
-                    <h3 className="font-black truncate text-lg flex items-center gap-2">
-                      {m.name}
-                      {isUnread(m) && <span className="w-2 h-2 rounded-full bg-secondary animate-pulse" />}
-                    </h3>
+                  <div className="flex items-center justify-between gap-2 mb-0.5">
+                    <h3 className={`truncate text-[16px] ${isUnread(m) ? "font-bold" : "font-semibold"}`}>{m.name}</h3>
                     {m.last_message_at && (
-                      <span className="text-xs text-muted-foreground font-bold">
+                      <span className={`text-xs flex-shrink-0 tabular-nums ${isUnread(m) ? "text-primary font-semibold" : "text-muted-foreground font-normal"}`}>
                         {new Date(m.last_message_at).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}
                       </span>
                     )}
                   </div>
-                  <p className={`text-sm truncate ${isUnread(m) ? "text-foreground font-bold" : "text-muted-foreground"}`}>
-                    {m.last_message ? formatLastMessage(m.last_message) : "Diga olá! 👋"}
-                  </p>
+                  <div className="flex items-center gap-2">
+                    <p className={`flex-1 min-w-0 text-[14px] truncate ${isUnread(m) ? "text-foreground font-semibold" : "text-muted-foreground font-normal"}`}>
+                      {m.last_message ? formatLastMessage(m.last_message) : "Diz olá"}
+                    </p>
+                    {isUnread(m) && <span className="w-2.5 h-2.5 rounded-full bg-primary flex-shrink-0" aria-label="Por ler" />}
+                  </div>
                 </div>
               </button>
               <button
@@ -441,9 +429,10 @@ function ChatList({ onSelectMatch, autoOpenMatchId, selectedMatchId, hideMobileN
                     setMatches((prev) => prev.filter((x) => x.match_id !== m.match_id));
                   } catch { /* ignore */ } finally { setUnmatching(null); }
                 }}
-                className="pr-5 opacity-0 group-hover:opacity-100 transition-opacity"
-                title="Eliminar conversa">
-                <Trash2 className={`w-5 h-5 ${unmatching === m.match_id ? "text-muted-foreground animate-pulse" : "text-red-400 hover:text-red-600"}`} />
+                className="w-11 h-11 mr-2 flex-shrink-0 rounded-full flex items-center justify-center hover:bg-muted md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
+                title={`Eliminar conversa com ${m.name}`}
+                aria-label={`Eliminar conversa com ${m.name}`}>
+                <Trash2 className={`w-[18px] h-[18px] ${unmatching === m.match_id ? "text-muted-foreground animate-pulse" : "text-muted-foreground hover:text-destructive"}`} />
               </button>
             </motion.div>
           ))}
@@ -1239,8 +1228,7 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
   const visibleMessages = messages.filter((m) => !hiddenMsgIds.has(m.id));
 
   return (
-    <div className="h-full min-h-0 flex flex-col bg-gradient-to-br from-[#FFFBF0] via-[#FFF8E1] to-[#FFE4B5] dark:from-[#0b0b10] dark:via-[#101018] dark:to-[#1a1406] relative overflow-hidden">
-      <AfricanPattern className="absolute inset-0 text-primary opacity-5 pointer-events-none" />
+    <div className="h-full min-h-0 flex flex-col bg-background relative overflow-hidden">
 
       {/* ââ Elementos de média SEMPRE no DOM para evitar timing issues ââ */}
       {/* O srcObject é gerido pelo useEffect central com retries */}
@@ -1269,33 +1257,31 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
       />
 
       {/* Header */}
-      <div className="relative bg-gradient-to-r from-[#CE1126] via-[#8B0000] to-[#1a0000] px-6 py-4 text-white shadow-2xl z-10 flex-shrink-0 border-b-2 border-secondary/30">
-        <div className="max-w-4xl mx-auto flex items-center gap-4">
-          {/* Botão voltar apenas no mobile */}
-          <button onClick={onBack} className="p-2 hover:bg-white/20 rounded-xl transition-colors flex-shrink-0">
+      <div className="relative bg-background/95 backdrop-blur-md border-b border-border z-10 flex-shrink-0 safe-top">
+        <div className="max-w-4xl mx-auto flex items-center gap-2 px-2 h-16">
+          <button type="button" onClick={onBack} aria-label="Voltar" className="w-10 h-10 rounded-full flex items-center justify-center text-foreground/80 hover:bg-muted transition-colors flex-shrink-0">
             <ArrowLeft className="w-6 h-6" />
           </button>
-          <div className="w-14 h-14 rounded-full overflow-hidden border-2 border-secondary shadow-xl flex-shrink-0 cursor-pointer ring-2 ring-secondary/50" onClick={() => setShowProfile(true)}>
-            <Avatar photo={match.photos[0]} name={match.name} />
-          </div>
-          <div className="flex-1 min-w-0">
-            <h2 className="font-black text-lg truncate">{match.name}</h2>
-            <div className="flex items-center gap-1.5">
-              <div className={`w-2 h-2 rounded-full transition-colors ${connected ? "bg-green-400 animate-pulse" : "bg-white/30"}`} />
-              <p className="text-xs font-bold transition-colors" style={{ color: connected ? "#86efac" : "rgba(255,255,255,0.35)" }}>
-                {connected ? "Ligado" : "A reconectar..."}
-              </p>
-            </div>
-          </div>
-          <button onClick={() => startCall("audio")} disabled={callState !== "idle"}
-            title="Chamada de voz"
-            className="p-2.5 w-11 h-11 flex items-center justify-center bg-green-500 hover:bg-green-400 rounded-full transition-colors disabled:opacity-40 shadow-lg flex-shrink-0">
-            <Phone className="w-5 h-5 text-white" />
+          <button type="button" onClick={() => setShowProfile(true)} className="flex items-center gap-3 flex-1 min-w-0 text-left rounded-full pr-2 hover:bg-muted/60 transition-colors" aria-label={`Ver perfil de ${match.name}`}>
+            <span className="w-10 h-10 rounded-full overflow-hidden flex-shrink-0">
+              <Avatar photo={match.photos[0]} name={match.name} />
+            </span>
+            <span className="min-w-0">
+              <span className="block font-semibold text-[16px] truncate text-foreground">{match.name}</span>
+              <span className="block text-[12px] font-normal text-muted-foreground truncate">
+                {connected ? "Toca para ver o perfil" : "A reconectar…"}
+              </span>
+            </span>
           </button>
-          <button onClick={() => startCall("video")} disabled={callState !== "idle"}
-            title="Chamada de vídeo"
-            className="p-2.5 w-11 h-11 flex items-center justify-center bg-[#1e3a6e] hover:bg-[#1e4a8a] rounded-full transition-colors disabled:opacity-40 shadow-lg flex-shrink-0">
-            <Video className="w-5 h-5 text-white" />
+          <button type="button" onClick={() => startCall("audio")} disabled={callState !== "idle"}
+            title="Chamada de voz" aria-label="Chamada de voz"
+            className="w-10 h-10 flex items-center justify-center rounded-full text-primary hover:bg-primary/10 transition-colors disabled:opacity-40 flex-shrink-0">
+            <Phone className="w-[22px] h-[22px]" />
+          </button>
+          <button type="button" onClick={() => startCall("video")} disabled={callState !== "idle"}
+            title="Chamada de vídeo" aria-label="Chamada de vídeo"
+            className="w-10 h-10 flex items-center justify-center rounded-full text-primary hover:bg-primary/10 transition-colors disabled:opacity-40 flex-shrink-0">
+            <Video className="w-[22px] h-[22px]" />
           </button>
         </div>
       </div>
@@ -1303,14 +1289,12 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
       {/* Messages */}
       <div ref={messagesContainerRef} className="flex-1 min-h-0 overflow-y-auto p-4 relative z-10">
         <div className="max-w-4xl mx-auto space-y-3">
-          <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} className="text-center py-4">
-            <div className="inline-flex items-center gap-2 bg-gradient-to-r from-secondary via-[#FFD700] to-secondary p-0.5 rounded-full shadow-xl">
-              <div className="bg-black px-4 py-2 rounded-full flex items-center gap-2">
-                <Heart className="w-4 h-4 fill-secondary text-secondary" />
-                <span className="font-black text-secondary text-sm">Match com {match.name}!</span>
-              </div>
+          <div className="text-center pt-4 pb-2">
+            <div className="w-20 h-20 rounded-full overflow-hidden mx-auto mb-3 ring-2 ring-primary ring-offset-2 ring-offset-background">
+              <Avatar photo={match.photos[0]} name={match.name} />
             </div>
-          </motion.div>
+            <p className="text-[13px] text-muted-foreground font-normal">Fizeste match com <span className="font-semibold text-foreground">{match.name}</span></p>
+          </div>
 
           {/* Quebra-gelos — só aparecem quando a conversa está vazia */}
           {!loading && messages.length === 0 && (
@@ -1319,7 +1303,7 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
               animate={{ opacity: 1, y: 0 }}
               className="text-center py-2 px-2"
             >
-              <p className="text-xs font-bold text-muted-foreground mb-3 uppercase tracking-wider">💡 Quebra-gelos</p>
+              <p className="text-[13px] font-semibold text-foreground mb-3">Sem saber o que dizer? Experimenta:</p>
               <div className="flex flex-wrap gap-2 justify-center">
                 {[
                   `Olá ${match.name}! O que te trouxe ao AngoTinder? 😊`,
@@ -1334,7 +1318,7 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
                       setNewMessage(text);
                       setTimeout(() => inputRef.current?.focus(), 50);
                     }}
-                    className="px-3 py-2 bg-white dark:bg-white/10 border-2 border-secondary/40 rounded-2xl text-xs font-bold text-left hover:border-secondary hover:bg-secondary/10 transition-all shadow-sm max-w-xs text-foreground/80"
+                    className="px-3.5 py-2 bg-card border border-border rounded-2xl text-[13px] font-medium text-left hover:border-primary/50 hover:bg-primary/5 transition-colors max-w-xs text-foreground"
                   >
                     {text}
                   </button>
@@ -1424,13 +1408,13 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
                   <motion.div
                     drag="x" dragConstraints={{ left: 0, right: 0 }} dragElastic={0.15} dragDirectionLock
                     onDragEnd={(e, info) => { if (Math.abs(info.offset.x) > 50) { setReplyingTo(msg); setTimeout(() => inputRef.current?.focus(), 50); } }}
-                    className={`relative max-w-[78%] rounded-2xl px-3.5 py-2 shadow-sm select-none ${isOwn
-                        ? `bg-gradient-to-br from-primary via-[#8B0000] to-black text-white ${isGroupEnd ? "rounded-br-[4px]" : ""}`
-                        : `bg-card border border-secondary/25 ${isGroupEnd ? "rounded-bl-[4px]" : ""}`
+                    className={`relative max-w-[78%] rounded-[20px] px-3.5 py-2 select-none ${isOwn
+                        ? `bg-primary text-white ${isGroupEnd ? "rounded-br-[4px]" : ""}`
+                        : `bg-muted text-foreground ${isGroupEnd ? "rounded-bl-[4px]" : ""}`
                       }`}>
                     {(msg as any).reply_to && (
                       <div
-                        className="mb-1.5 bg-black/20 dark:bg-white/10 rounded-lg p-2 border-l-4 border-secondary/70 text-xs opacity-90 cursor-pointer"
+                        className="mb-1.5 bg-black/20 dark:bg-white/10 rounded-lg p-2 border-l-2 border-current/40 text-xs opacity-90 cursor-pointer"
                         onClick={() => document.getElementById(`msg-${(msg as any).reply_to}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}
                       >
                         {(() => {
@@ -1477,7 +1461,7 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
                       </div>
                     )}
                     {(msg as any).reaction && (
-                      <div className={`absolute -bottom-3 ${isOwn ? "right-2" : "left-2"} bg-card border border-secondary/20 rounded-full px-1.5 py-0.5 text-[10px] shadow-sm z-10 animate-in zoom-in`}>
+                      <div className={`absolute -bottom-3 ${isOwn ? "right-2" : "left-2"} bg-card border border-border rounded-full px-1.5 py-0.5 text-[10px] shadow-sm z-10 animate-in zoom-in`}>
                         {(msg as any).reaction}
                       </div>
                     )}
@@ -1495,7 +1479,7 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
                 exit={{ opacity: 0, y: 8 }}
                 className="flex justify-start"
               >
-                <div className="bg-card border-2 border-secondary/20 rounded-3xl rounded-bl-sm px-4 py-3 shadow-md flex items-center gap-1.5">
+                <div className="bg-muted rounded-[20px] rounded-bl-[4px] px-4 py-3 flex items-center gap-1.5">
                   {[0, 1, 2].map((i) => (
                     <motion.div
                       key={i}
@@ -1514,7 +1498,7 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
       </div>
 
       {/* Message Input */}
-      <div className="relative border-t border-secondary/20 bg-card/95 backdrop-blur-xl shadow-2xl z-10 flex-shrink-0">
+      <div className="relative border-t border-border bg-background/95 backdrop-blur-md z-10 flex-shrink-0 safe-bottom">
         {/* Reply Preview Banner */}
         <AnimatePresence>
           {replyingTo && (
@@ -1522,17 +1506,17 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
-              className="bg-card/95 border-b border-secondary/20 px-4 py-2 flex items-center justify-between"
+              className="bg-background border-b border-border px-4 py-2 flex items-center justify-between"
             >
-              <div className="flex flex-col border-l-4 border-secondary pl-3 min-w-0">
-                <span className="text-xs font-black text-secondary">
+              <div className="flex flex-col border-l-2 border-primary pl-3 min-w-0">
+                <span className="text-xs font-bold text-secondary">
                   A responder a {replyingTo.sender_id === userId ? "ti mesmo" : match.name}
                 </span>
                 <span className="text-sm text-foreground/70 truncate max-w-[250px]">
                   {formatLastMessage(replyingTo.text)}
                 </span>
               </div>
-              <button onClick={() => setReplyingTo(null)} className="w-8 h-8 flex items-center justify-center text-muted-foreground hover:text-foreground rounded-full hover:bg-secondary/10">
+              <button onClick={() => setReplyingTo(null)} className="w-8 h-8 flex items-center justify-center text-muted-foreground hover:text-foreground rounded-full hover:bg-muted">
                 <XIcon className="w-4 h-4" />
               </button>
             </motion.div>
@@ -1568,7 +1552,7 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
           <div className="relative" ref={emojiContainerRef}>
             <button
               onClick={() => setShowEmojis((v) => !v)}
-              className="w-10 h-10 flex items-center justify-center text-muted-foreground hover:text-secondary transition-colors rounded-full hover:bg-secondary/10"
+              className="w-10 h-10 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors rounded-full hover:bg-muted"
             >
               <Smile className="w-5 h-5" />
             </button>
@@ -1584,7 +1568,7 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
                     <button
                       key={em}
                       onClick={() => { setNewMessage((m) => m + em); setShowEmojis(false); setTimeout(() => inputRef.current?.focus(), 30); }}
-                      className="text-xl p-1.5 hover:bg-secondary/15 rounded-xl transition-colors text-center"
+                      className="text-xl p-1.5 hover:bg-muted rounded-xl transition-colors text-center"
                     >
                       {em}
                     </button>
@@ -1597,7 +1581,7 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
           {/* Gallery/Vídeo — label direto, sem popup (funciona em iOS/Android) */}
           <label
             htmlFor="chatMediaInput"
-            className={`w-10 h-10 flex items-center justify-center text-muted-foreground hover:text-secondary transition-colors rounded-full hover:bg-secondary/10 cursor-pointer flex-shrink-0 ${uploading ? "opacity-40 pointer-events-none" : ""}`}
+            className={`w-10 h-10 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors rounded-full hover:bg-muted cursor-pointer flex-shrink-0 ${uploading ? "opacity-40 pointer-events-none" : ""}`}
             title="Foto ou Vídeo"
           >
             <ImageIcon className="w-5 h-5" />
@@ -1606,7 +1590,7 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
 
           <label
             htmlFor="chatAudioInput"
-            className={`w-10 h-10 flex items-center justify-center text-muted-foreground hover:text-secondary transition-colors rounded-full hover:bg-secondary/10 cursor-pointer flex-shrink-0 ${uploading ? "opacity-40 pointer-events-none" : ""}`}
+            className={`w-10 h-10 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors rounded-full hover:bg-muted cursor-pointer flex-shrink-0 ${uploading ? "opacity-40 pointer-events-none" : ""}`}
             title="Áudio"
           >
             <Volume2 className="w-5 h-5" />
@@ -1616,7 +1600,7 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
           {/* Documento — label direto */}
           <label
             htmlFor="chatDocInputDirect"
-            className={`w-10 h-10 flex items-center justify-center text-muted-foreground hover:text-secondary transition-colors rounded-full hover:bg-secondary/10 cursor-pointer flex-shrink-0 ${uploading ? "opacity-40 pointer-events-none" : ""}`}
+            className={`w-10 h-10 flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors rounded-full hover:bg-muted cursor-pointer flex-shrink-0 ${uploading ? "opacity-40 pointer-events-none" : ""}`}
             title="Documento"
           >
             <Paperclip className="w-5 h-5" />
@@ -1653,7 +1637,7 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
             }}
             placeholder={uploading ? "A enviar..." : "Mensagem"}
             disabled={uploading}
-            className="flex-1 bg-input-background border border-primary/15 focus:border-secondary rounded-full h-11 px-4 font-medium text-sm disabled:opacity-60"
+            className="flex-1 bg-input-background border-transparent rounded-full h-11 px-4 font-normal text-[16px] disabled:opacity-60 focus-visible:ring-offset-0"
           />
 
           {/* Send or Mic (dynamic) */}
@@ -1666,7 +1650,7 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
                 exit={{ scale: 0.7, opacity: 0 }}
                 onClick={handleSend}
                 disabled={uploading}
-                className="w-11 h-11 rounded-full bg-gradient-to-br from-primary to-[#8B0000] flex items-center justify-center shadow-lg flex-shrink-0 disabled:opacity-60"
+                className="w-11 h-11 rounded-full bg-primary flex items-center justify-center shadow-lg flex-shrink-0 disabled:opacity-60"
               >
                 <Send className="w-5 h-5 text-white" />
               </motion.button>
@@ -1684,7 +1668,7 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
                 onPointerCancel={stopRecording}
                 onPointerLeave={stopRecording}
                 disabled={uploading}
-                className={`w-11 h-11 rounded-full flex items-center justify-center shadow-lg flex-shrink-0 transition-colors ${isRecording ? "bg-red-500 animate-pulse" : "bg-gradient-to-br from-primary to-[#8B0000]"
+                className={`w-11 h-11 rounded-full flex items-center justify-center shadow-lg flex-shrink-0 transition-colors ${isRecording ? "bg-red-500 animate-pulse" : "bg-primary"
                   } disabled:opacity-60`}
               >
                 <Mic className="w-5 h-5 text-white" />
@@ -1729,7 +1713,7 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
             >
               <div className="w-12 h-1.5 bg-muted-foreground/20 rounded-full mx-auto mt-3 mb-1" />
               <div className="p-3">
-                <div className="flex justify-between px-4 py-2 mb-3 bg-secondary/10 rounded-2xl">
+                <div className="flex justify-between px-4 py-2 mb-3 bg-muted rounded-2xl">
                   {["❤️", "😂", "😮", "😢", "😡", "👍"].map(rx => (
                     <button key={rx} onClick={() => {
                       if (wsRef.current?.readyState === WebSocket.OPEN) {
@@ -1837,7 +1821,7 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
               <p className="text-white/60 text-sm font-bold mb-2">
                 {callType === "video" ? "📹 Chamada de vídeo" : "📞 Chamada de voz"}
               </p>
-              <h2 className="text-3xl font-black text-white">{match.name}</h2>
+              <h2 className="text-3xl font-bold text-white">{match.name}</h2>
               <p className="text-secondary font-bold mt-2 animate-pulse">Chamada recebida...</p>
             </div>
             <div className="flex gap-12">
@@ -1872,7 +1856,7 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
               <p className="text-white/60 text-sm font-bold mb-1">
                 {callType === "video" ? "📹 Chamada de vídeo" : "📞 Chamada de voz"}
               </p>
-              <h2 className="text-3xl font-black text-white">{match.name}</h2>
+              <h2 className="text-3xl font-bold text-white">{match.name}</h2>
               <p className="text-secondary font-bold mt-2 animate-pulse">A chamar...</p>
             </div>
             <button onClick={hangUp}
@@ -1896,7 +1880,7 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
                   <div className="w-36 h-36 md:w-48 md:h-48 rounded-full overflow-hidden border-4 border-secondary shadow-2xl">
                     <Avatar photo={match.photos[0]} name={match.name} />
                   </div>
-                  <h2 className="text-3xl font-black text-white">{match.name}</h2>
+                  <h2 className="text-3xl font-bold text-white">{match.name}</h2>
                   <p className="text-secondary/80 text-sm font-bold animate-pulse">Em chamada de voz</p>
                 </div>
               )}
@@ -1905,7 +1889,7 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
 
               {/* Timer */}
               <div className="absolute top-4 left-1/2 -translate-x-1/2 z-10 bg-black/70 px-5 py-2 rounded-full">
-                <p className="text-secondary font-black text-sm tracking-widest">{formatDuration(callDuration)}</p>
+                <p className="text-secondary font-bold text-sm tracking-widest">{formatDuration(callDuration)}</p>
               </div>
 
               {/* Nome do outro utilizador (vídeo) */}
@@ -1952,13 +1936,13 @@ function ProfileModal({ open, onClose, match }: { open: boolean; onClose: () => 
   const photos = match.photos || [];
   return (
     <div className="fixed inset-0 z-40 bg-black/80 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-card rounded-3xl max-w-sm w-full overflow-hidden shadow-2xl max-h-[90vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+      <div className="bg-card rounded-2xl max-w-sm w-full overflow-hidden shadow-2xl max-h-[90vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
         {/* Photos carousel */}
         <div className="relative h-80 flex-shrink-0 bg-black">
           {photos.length > 0 ? (
             <img src={resolveMediaUrl(photos[photoIdx])} alt={match.name} className="w-full h-full object-cover" />
           ) : (
-            <div className="w-full h-full flex items-center justify-center text-6xl font-black text-white bg-primary">
+            <div className="w-full h-full flex items-center justify-center text-6xl font-bold text-white bg-primary">
               {match.name[0]?.toUpperCase()}
             </div>
           )}
@@ -1981,15 +1965,15 @@ function ProfileModal({ open, onClose, match }: { open: boolean; onClose: () => 
             </>
           )}
           {/* Close */}
-          <button onClick={onClose} className="absolute top-3 right-3 w-8 h-8 bg-black/60 rounded-full flex items-center justify-center text-white font-black text-lg">×</button>
+          <button onClick={onClose} className="absolute top-3 right-3 w-8 h-8 bg-black/60 rounded-full flex items-center justify-center text-white font-bold text-lg">×</button>
           {match.is_verified === 1 && (
-            <div className="absolute top-3 left-3 bg-gradient-to-r from-secondary to-[#FFD700] px-2 py-0.5 rounded-full flex items-center gap-1">
+            <div className="absolute top-3 left-3 bg-secondary px-2 py-0.5 rounded-full flex items-center gap-1">
               <Star className="w-3 h-3 text-black fill-black" />
-              <span className="text-xs font-black text-black">VIP</span>
+              <span className="text-xs font-bold text-black">VIP</span>
             </div>
           )}
           <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-4">
-            <h3 className="font-black text-2xl text-white">{match.name}{match.age ? `, ${match.age}` : ""}</h3>
+            <h3 className="font-bold text-2xl text-white">{match.name}{match.age ? `, ${match.age}` : ""}</h3>
             {match.location && <p className="text-white/70 text-sm flex items-center gap-1">📍 {match.location}</p>}
           </div>
         </div>
@@ -2019,7 +2003,7 @@ function ProfileModal({ open, onClose, match }: { open: boolean; onClose: () => 
           {match.interests && match.interests.length > 0 && (
             <div className="flex flex-wrap gap-2 border-t border-border pt-3">
               {match.interests.map((interest) => (
-                <span key={interest} className="px-3 py-1 bg-secondary/20 text-secondary rounded-full text-xs font-bold border border-secondary/30">
+                <span key={interest} className="px-3 py-1 bg-card text-foreground rounded-full text-xs font-medium border border-border">
                   {interest}
                 </span>
               ))}
@@ -2043,21 +2027,19 @@ function CallBtn({ onClick, active, label, icon }: { onClick: () => void; active
 function DesktopPlaceholder() {
   const navigate = useNavigate();
   return (
-    <div className="flex-1 flex flex-col items-center justify-center bg-gradient-to-br from-[#FFFBF0] via-[#FFF8E1] to-[#FFE4B5] dark:from-[#0b0b10] dark:via-[#101018] dark:to-[#1a1406] relative overflow-hidden">
-      <AfricanPattern className="absolute inset-0 text-primary opacity-5 pointer-events-none" />
+    <div className="flex-1 flex flex-col items-center justify-center bg-background relative overflow-hidden">
       <div className="text-center px-8 relative z-10">
-        <div className="bg-gradient-to-br from-secondary to-[#FFD700] p-1 rounded-full inline-block mb-6 shadow-2xl">
-          <div className="bg-black p-8 rounded-full">
-            <MessageCircle className="w-16 h-16 text-secondary" />
-          </div>
+        <div className="w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-5">
+          <MessageCircle className="w-9 h-9 text-primary" />
         </div>
-        <h2 className="text-2xl font-black text-foreground mb-2">Seleciona uma conversa</h2>
-        <p className="text-muted-foreground font-medium mb-8">Escolhe um match à esquerda para começar a falar</p>
+        <h2 className="font-display text-2xl font-bold tracking-[-0.02em] text-foreground mb-2">As tuas conversas</h2>
+        <p className="text-muted-foreground font-normal mb-7">Escolhe um match à esquerda para continuar a conversa.</p>
         <button
+          type="button"
           onClick={() => navigate("/discover")}
-          className="px-6 py-3 bg-gradient-to-r from-primary to-[#8B0000] text-white font-black rounded-2xl shadow-lg hover:opacity-90 transition-opacity"
+          className="h-11 px-6 bg-primary text-white font-semibold rounded-full hover:bg-primary/90 transition-colors"
         >
-          Descobrir Perfis
+          Descobrir pessoas
         </button>
       </div>
     </div>
@@ -2067,10 +2049,22 @@ function DesktopPlaceholder() {
 function NavBtn({ icon, label, onClick, active }: { icon: React.ReactNode; label: string; onClick: () => void; active: boolean }) {
   return (
     <button onClick={onClick} className={`flex flex-col items-center gap-1.5 transition-colors ${active ? "text-primary" : "text-muted-foreground hover:text-primary"}`}>
-      <div className={`p-3 rounded-2xl transition-colors ${active ? "bg-gradient-to-br from-primary/20 to-secondary/20" : "hover:bg-secondary/10"}`}>{icon}</div>
-      <span className="text-xs font-black">{label}</span>
+      <div className={`p-3 rounded-2xl transition-colors ${active ? "bg-primary/10" : "hover:bg-muted"}`}>{icon}</div>
+      <span className="text-xs font-bold">{label}</span>
     </button>
   );
+}
+
+function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState(() => typeof window !== "undefined" && window.matchMedia(query).matches);
+  useEffect(() => {
+    const mql = window.matchMedia(query);
+    const onChange = () => setMatches(mql.matches);
+    onChange();
+    mql.addEventListener("change", onChange);
+    return () => mql.removeEventListener("change", onChange);
+  }, [query]);
+  return matches;
 }
 
 export function TelaChat() {
@@ -2093,6 +2087,7 @@ export function TelaChat() {
     : null;
 
   const [selectedMatch, setSelectedMatch] = useState<Match | null>(initialMatch);
+  const isDesktop = useMediaQuery("(min-width: 768px)");
 
   // Desktop: layout 2 colunas (lista esquerda + conversa direita)
   return (
@@ -2102,7 +2097,7 @@ export function TelaChat() {
           Desktop: sempre sidebar fixa (w-80 / w-96) */}
       <div className={`
         flex flex-col flex-shrink-0 min-h-0
-        border-r-2 border-secondary/20
+        border-r border-border
         ${selectedMatch
           ? "hidden md:flex md:w-80 lg:w-96"
           : "w-full md:w-80 lg:w-96"}
@@ -2115,21 +2110,18 @@ export function TelaChat() {
         />
       </div>
 
-      {/* Coluna direita â conversa activa ou placeholder desktop */}
-      <div className="hidden md:flex flex-1 flex-col min-w-0 min-h-0">
-        {selectedMatch ? (
-          <ChatConversation match={selectedMatch} onBack={() => setSelectedMatch(null)} />
-        ) : (
-          <DesktopPlaceholder />
-        )}
-      </div>
-
-      {/* Mobile: conversa abre em full-screen */}
-      {selectedMatch && (
-        <div className="flex md:hidden flex-1 flex-col min-w-0 min-h-0">
-          <ChatConversation match={selectedMatch} onBack={() => setSelectedMatch(null)} />
+      {/* Coluna direita: conversa activa (mobile: ecrã inteiro) ou placeholder no desktop.
+          A conversa é montada UMA só vez — montá-la duas vezes (mobile + desktop escondido)
+          abria dois WebSockets e duplicava mensagens e chamadas. */}
+      {selectedMatch ? (
+        <div className="flex flex-1 flex-col min-w-0 min-h-0">
+          <ChatConversation key={selectedMatch.match_id} match={selectedMatch} onBack={() => setSelectedMatch(null)} />
         </div>
-      )}
+      ) : isDesktop ? (
+        <div className="flex flex-1 flex-col min-w-0 min-h-0">
+          <DesktopPlaceholder />
+        </div>
+      ) : null}
     </div>
   );
 }

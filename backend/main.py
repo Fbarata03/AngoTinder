@@ -9,7 +9,7 @@ import uvicorn
 
 import config
 from database import init_db, cleanup_old_data, cleanup_chat_files, get_pool, PG_EVENTS_CHANNEL, INSTANCE_ID
-from routes import auth, profiles, matches, messages, admin, notifications, safety, social, friends
+from routes import auth, profiles, matches, messages, admin, notifications, safety, social, friends, support
 from notif_manager import notif_manager
 
 
@@ -53,6 +53,7 @@ app.include_router(notifications.router, prefix="/api/notifications", tags=["not
 app.include_router(safety.router, prefix="/api/safety", tags=["safety"])
 app.include_router(social.router, prefix="/api/social", tags=["social"])
 app.include_router(friends.router, prefix="/api/friends", tags=["friends"])
+app.include_router(support.router, prefix="/api/support", tags=["support"])
 
 # Serve local photo uploads (fallback when Cloudinary is not configured)
 _static_dir = os.path.join(os.path.dirname(__file__), "static")

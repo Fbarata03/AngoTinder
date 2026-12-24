@@ -3,6 +3,7 @@ import { Search, MessageCircle, Users, Heart, UserCheck } from "lucide-react";
 import { useNavigate } from "react-router";
 import { matchesApi, Match, resolveMediaUrl } from "../api";
 import { BottomNav } from "./BottomNav";
+import { ScreenHeader } from "./ScreenHeader";
 import { useApp } from "../context";
 
 function timeAgo(iso: string): string {
@@ -34,7 +35,7 @@ function Avatar({ photo, name }: { photo?: string; name: string }) {
     return <img src={resolveMediaUrl(photo)} alt={name} className="w-12 h-12 rounded-full object-cover" />;
   }
   return (
-    <div className="w-12 h-12 rounded-full flex items-center justify-center font-black text-white text-base" style={{ backgroundColor: bg }}>
+    <div className="w-12 h-12 rounded-full flex items-center justify-center font-bold text-white text-base" style={{ backgroundColor: bg }}>
       {initials || "?"}
     </div>
   );
@@ -76,32 +77,29 @@ export function TelaContactos() {
 
   return (
     <div className="flex flex-col h-[100dvh] bg-background">
-      {/* Header estilo Telegram */}
-      <div className="bg-[var(--tg-header)] text-white px-4 pt-safe pb-3 flex-shrink-0">
-        <div className="flex items-center gap-3 mb-3">
-          <Users className="w-6 h-6" />
-          <h1 className="text-lg font-bold flex-1">Contactos</h1>
-          <span className="text-sm opacity-70">{matches.length}</span>
-        </div>
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/50" />
+      <ScreenHeader title="Contactos" subtitle={`${matches.length} ${matches.length === 1 ? "contacto" : "contactos"}`}>
+        <label className="relative block">
+          <span className="sr-only">Pesquisar contactos</span>
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" aria-hidden="true" />
           <input
-            type="text"
+            type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Pesquisar contactos..."
-            className="w-full bg-white/15 rounded-xl pl-9 pr-4 py-2 text-white placeholder:text-white/40 text-sm outline-none"
+            placeholder="Pesquisar por nome"
+            className="w-full h-10 bg-input-background rounded-full pl-10 pr-4 text-foreground placeholder:text-muted-foreground text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
-        </div>
-      </div>
+        </label>
+      </ScreenHeader>
 
       {/* Tabs */}
-      <div className="flex bg-card border-b border-border flex-shrink-0">
+      <div role="tablist" className="flex bg-background border-b border-border flex-shrink-0 max-w-2xl mx-auto w-full">
         {(["all", "matches", "friends"] as Tab[]).map((t) => (
           <button
             key={t}
+            role="tab"
+            aria-selected={tab === t}
             onClick={() => setTab(t)}
-            className={`flex-1 py-2.5 text-sm font-semibold transition-colors ${tab === t ? "text-primary border-b-2 border-primary" : "text-muted-foreground"}`}
+            className={`flex-1 py-3 text-[14px] font-semibold transition-colors border-b-2 ${tab === t ? "text-foreground border-primary" : "text-muted-foreground border-transparent hover:text-foreground"}`}
           >
             {t === "all" ? "Todos" : t === "matches" ? "Matches" : "Amigos"}
           </button>
@@ -121,7 +119,7 @@ export function TelaContactos() {
                 <Heart className="w-12 h-12 text-primary/30" />
                 <p className="font-semibold text-foreground">Sem matches ainda</p>
                 <p className="text-muted-foreground text-sm">Vai a Descobrir para encontrar pessoas!</p>
-                <button onClick={() => navigate("/discover")} className="mt-2 px-5 py-2 bg-primary text-white rounded-xl text-sm font-semibold">
+                <button onClick={() => navigate("/discover")} className="mt-2 h-11 px-6 bg-primary text-white rounded-full text-sm font-semibold">
                   Descobrir
                 </button>
               </>

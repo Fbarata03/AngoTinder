@@ -8,6 +8,8 @@ if (localStorage.getItem("angotinder_dark") === "true") {
 import App from "./app/App";
 import { AppProvider } from "./app/context";
 import { GoogleOAuthProvider } from "@react-oauth/google";
+import "@fontsource-variable/figtree";
+import "@fontsource-variable/bricolage-grotesque";
 import "./styles/index.css";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

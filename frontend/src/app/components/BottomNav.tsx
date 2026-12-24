@@ -13,45 +13,44 @@ export function BottomNav({ active, chatBadge, className = "" }: BottomNavProps)
   const navigate = useNavigate();
 
   return (
-    <div className={`fixed bottom-0 left-0 right-0 bg-card/98 backdrop-blur-xl border-t border-border z-30 nav-safe ${className}`}>
-      {/* Faixa da bandeira de Angola */}
-      <div className="h-[3px] w-full bg-gradient-to-r from-[#CE1126] via-[#CE1126] to-[#000000] relative">
-        <div className="absolute inset-0 bg-[#FFCD00]" style={{ clipPath: "polygon(48% 0, 52% 0, 52% 100%, 48% 100%)" }} />
-      </div>
-      <div className="max-w-4xl mx-auto px-1 py-2 flex items-center justify-around">
+    <nav
+      aria-label="Navegação principal"
+      className={`fixed bottom-0 left-0 right-0 bg-background/95 backdrop-blur-md border-t border-border z-30 safe-bottom ${className}`}
+    >
+      <div className="max-w-md mx-auto px-2 h-[60px] flex items-stretch justify-around">
         <NavBtn
-          icon={<Flame className="w-6 h-6" />}
+          icon={<Flame className="w-[24px] h-[24px]" strokeWidth={2.1} />}
           label="Descobrir"
           onClick={() => navigate("/discover")}
           active={active === "descobrir"}
         />
         <NavBtn
-          icon={<MessageCircle className="w-6 h-6" />}
+          icon={<MessageCircle className="w-[24px] h-[24px]" strokeWidth={2.1} />}
           label="Chats"
           onClick={() => navigate("/chat")}
           active={active === "chats"}
           badge={chatBadge}
         />
         <NavBtn
-          icon={<Users className="w-6 h-6" />}
+          icon={<Users className="w-[24px] h-[24px]" strokeWidth={2.1} />}
           label="Contactos"
           onClick={() => navigate("/contacts")}
           active={active === "contacts"}
         />
         <NavBtn
-          icon={<Phone className="w-6 h-6" />}
+          icon={<Phone className="w-[24px] h-[24px]" strokeWidth={2.1} />}
           label="Chamadas"
           onClick={() => navigate("/calls")}
           active={active === "calls"}
         />
         <NavBtn
-          icon={<Settings className="w-6 h-6" />}
+          icon={<Settings className="w-[24px] h-[24px]" strokeWidth={2.1} />}
           label="Definições"
           onClick={() => navigate("/settings")}
           active={active === "settings"}
         />
       </div>
-    </div>
+    </nav>
   );
 }
 
@@ -66,20 +65,22 @@ function NavBtn({
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      className={`flex flex-col items-center gap-0.5 px-2 sm:px-3 py-1 transition-colors ${
-        active ? "text-primary" : "text-muted-foreground hover:text-primary"
+      aria-current={active ? "page" : undefined}
+      className={`flex-1 flex flex-col items-center justify-center gap-1 transition-colors ${
+        active ? "text-primary" : "text-[#A59C90] hover:text-foreground"
       }`}
     >
       <div className="relative">
         {icon}
         {badge && (
-          <div className="absolute -top-1.5 -right-2 min-w-[16px] h-4 px-1 bg-primary rounded-full border-2 border-card flex items-center justify-center">
-            <span className="text-[9px] font-black text-white leading-none">{badge}</span>
+          <div className="absolute -top-1.5 -right-2.5 min-w-[18px] h-[18px] px-1 bg-primary rounded-full ring-2 ring-background flex items-center justify-center">
+            <span className="text-[10px] font-bold text-white leading-none tabular-nums">{badge}</span>
           </div>
         )}
       </div>
-      <span className="text-[10px] font-semibold">{label}</span>
+      <span className="text-[11px] font-semibold leading-none">{label}</span>
     </button>
   );
 }

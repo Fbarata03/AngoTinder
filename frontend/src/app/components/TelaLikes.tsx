@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
-import { Heart, Star, Sparkles, X, Search } from "lucide-react";
+import { Heart, X, Search, BadgeCheck, ChevronLeft } from "lucide-react";
+import { ScreenHeader, HeaderIconButton } from "./ScreenHeader";
 import { useNavigate } from "react-router";
 import { AfricanPattern } from "./AfricanPatterns";
 import { BottomNav } from "./BottomNav";
@@ -84,26 +85,15 @@ export function TelaLikes() {
   };
 
   return (
-    <div className="min-h-[100dvh] h-[100dvh] overflow-y-auto bg-gradient-to-br from-[#FFFBF0] via-[#FFF8E1] to-[#FFE4B5] dark:from-[#0b0b10] dark:via-[#101018] dark:to-[#1a1406] flex flex-col relative">
-      <AfricanPattern className="absolute top-0 right-0 w-96 h-96 text-primary opacity-5" />
-      <AfricanPattern className="absolute bottom-0 left-0 w-96 h-96 text-secondary opacity-5" />
+    <div className="min-h-[100dvh] h-[100dvh] overflow-y-auto bg-background flex flex-col relative">
 
-      <div className="relative bg-gradient-to-r from-[#CE1126] via-[#8B0000] to-black p-6 text-white shadow-xl">
-        <div className="max-w-4xl mx-auto">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="bg-gradient-to-br from-secondary to-[#FFD700] p-2 rounded-xl">
-              <Heart className="w-6 h-6 text-black fill-black" />
-            </div>
-            <h1 className="text-2xl font-black">Quem Deu Like</h1>
-          </div>
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-secondary animate-pulse" />
-            <p className="text-secondary font-bold">{likes.length} {likes.length === 1 ? "pessoa curtiu você" : "pessoas curtiram você"}</p>
-          </div>
-        </div>
-      </div>
+      <ScreenHeader
+        title="Gostaram de ti"
+        subtitle={loading ? "A carregar…" : likes.length === 0 ? "Ainda ninguém" : `${likes.length} ${likes.length === 1 ? "pessoa" : "pessoas"} à espera da tua resposta`}
+        leading={<HeaderIconButton label="Voltar" onClick={() => navigate(-1)}><ChevronLeft className="w-6 h-6" /></HeaderIconButton>}
+      />
 
-      <div className="flex-1 p-6 pt-8 max-w-4xl mx-auto w-full relative z-10 pb-32">
+      <div className="flex-1 px-4 pt-4 max-w-2xl mx-auto w-full relative pb-28">
         {loading ? (
           <div className="text-center py-16">
             <Heart className="w-16 h-16 text-primary fill-primary animate-pulse mx-auto mb-4" />
@@ -115,20 +105,20 @@ export function TelaLikes() {
               initial={{ scale: 0.8, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               transition={{ type: "spring", stiffness: 260, damping: 20 }}
-              className="w-28 h-28 bg-gradient-to-br from-primary/20 to-secondary/20 rounded-full flex items-center justify-center mx-auto mb-6 border-4 border-secondary/30"
+              className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-5"
             >
-              <Heart className="w-14 h-14 text-primary" />
+              <Heart className="w-9 h-9 text-primary" />
             </motion.div>
-            <h3 className="text-2xl font-black mb-2">Ainda sem likes</h3>
+            <h3 className="font-display text-2xl font-bold tracking-[-0.02em] mb-2">Ainda sem likes</h3>
             <p className="text-muted-foreground font-medium mb-8 max-w-xs">
-              Vai descobrir pessoas e dá likes — elas podem curtir-te de volta!
+              Quando alguém gostar de ti, aparece aqui. Continua a descobrir pessoas.
             </p>
             <Button
               onClick={() => navigate("/discover")}
-              className="bg-gradient-to-r from-primary via-[#8B0000] to-black hover:opacity-90 text-white rounded-2xl font-black text-base px-8 py-5 shadow-xl shadow-primary/30 border-2 border-secondary/40 flex items-center gap-2"
+              className="h-12 rounded-full px-7 font-semibold flex items-center gap-2"
             >
               <Search className="w-5 h-5" />
-              Descobrir Pessoas
+              Descobrir pessoas
             </Button>
           </div>
         ) : (
@@ -142,47 +132,42 @@ export function TelaLikes() {
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.85, transition: { duration: 0.2 } }}
                   transition={{ delay: i * 0.05 }}
-                  className="relative aspect-[3/4] rounded-3xl overflow-hidden group cursor-pointer"
+                  className="relative aspect-[3/4] rounded-2xl overflow-hidden group cursor-pointer"
                   onClick={() => setViewProfile(like)}
                 >
                   {like.photos[0] ? (
                     <img src={resolveMediaUrl(like.photos[0])} alt={like.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-5xl font-black text-white"
+                    <div className="w-full h-full flex items-center justify-center text-5xl font-bold text-white"
                       style={{ backgroundColor: ["#CE1126","#8B0000","#D4A017","#006400"][like.name.charCodeAt(0) % 4] }}>
                       {like.name[0].toUpperCase()}
                     </div>
                   )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
                   {like.is_verified === 1 && (
-                    <div className="absolute top-3 right-3">
-                      <div className="bg-gradient-to-r from-secondary to-[#FFD700] p-0.5 rounded-full">
-                        <div className="bg-black/90 backdrop-blur-sm px-2 py-1 rounded-full flex items-center gap-1">
-                          <Star className="w-3 h-3 text-secondary fill-secondary" />
-                          <span className="text-xs font-black text-secondary">VIP</span>
-                        </div>
-                      </div>
-                    </div>
+                    <BadgeCheck className="absolute top-3 right-3 w-6 h-6 text-white fill-[#1C8CF0]" aria-label="Perfil verificado" />
                   )}
-                  <div className="absolute bottom-0 left-0 right-0 p-3">
-                    <p className="text-white font-black text-base">{like.name}, {like.age}</p>
-                    <p className="text-white/70 text-xs font-medium">{like.location}</p>
+                  <div className="absolute bottom-0 left-0 right-0 px-3 pb-[60px] pointer-events-none">
+                    <p className="text-white font-bold text-[17px] leading-tight truncate">{like.name}, {like.age}</p>
+                    <p className="text-white/80 text-[13px] font-medium truncate">{like.location}</p>
                   </div>
                   {/* Pass button */}
                   <button
                     onClick={(e) => { e.stopPropagation(); handlePass(like.id); }}
                     disabled={pendingIds.has(like.id)}
-                    className="absolute bottom-3 left-3 bg-black/70 backdrop-blur-sm p-2.5 rounded-full shadow-lg hover:scale-110 active:scale-95 transition-transform border-2 border-white/20 disabled:opacity-60 disabled:cursor-wait"
+                    aria-label={`Passar ${like.name}`}
+                    className="absolute bottom-3 left-3 w-10 h-10 flex items-center justify-center bg-white rounded-full shadow-md active:scale-95 transition-transform disabled:opacity-60 disabled:cursor-wait"
                   >
-                    <X className="w-5 h-5 text-white" />
+                    <X className="w-5 h-5 text-[#E0243B]" strokeWidth={3} />
                   </button>
                   {/* Like back button */}
                   <button
                     onClick={(e) => { e.stopPropagation(); handleLikeBack(like); }}
                     disabled={pendingIds.has(like.id)}
-                    className="absolute bottom-3 right-3 bg-gradient-to-br from-secondary to-[#FFD700] p-2.5 rounded-full shadow-lg hover:scale-110 active:scale-95 transition-transform disabled:opacity-60 disabled:cursor-wait"
+                    aria-label={`Gostar de ${like.name}`}
+                    className="absolute bottom-3 right-3 w-10 h-10 flex items-center justify-center bg-white rounded-full shadow-md active:scale-95 transition-transform disabled:opacity-60 disabled:cursor-wait"
                   >
-                    <Heart className={`w-5 h-5 text-black ${pendingIds.has(like.id) ? "animate-pulse" : "fill-black"}`} />
+                    <Heart className={`w-5 h-5 text-[#14A86B] fill-current ${pendingIds.has(like.id) ? "animate-pulse" : ""}`} />
                   </button>
                 </motion.div>
               ))}
@@ -216,7 +201,7 @@ export function TelaLikes() {
         )}
       </AnimatePresence>
 
-      <BottomNav active="chats" />
+      <BottomNav active="descobrir" />
     </div>
   );
 }

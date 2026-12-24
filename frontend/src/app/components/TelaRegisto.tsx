@@ -1,4 +1,4 @@
-import { Heart, Sparkles, Mail, Lock, User, MapPin, Briefcase, Eye, EyeOff, ChevronDown, Camera, X } from "lucide-react";
+import { Mail, Lock, User, MapPin, Briefcase, Eye, EyeOff, ChevronDown, ChevronLeft, Camera, X } from "lucide-react";
 
 export const ANGOLA_PROVINCES = [
   "Cabinda",
@@ -137,71 +137,68 @@ export function TelaRegisto() {
   };
 
   return (
-    <div className="min-h-[100dvh] relative overflow-hidden bg-gradient-to-br from-[#CE1126] via-[#8B0000] to-[#000000]">
-      <div className="absolute inset-0 opacity-10">
-        <AfricanPattern className="absolute top-0 left-0 w-96 h-96 text-secondary" />
-        <AfricanPattern className="absolute bottom-0 right-0 w-96 h-96 text-secondary" />
+    <div className="min-h-[100dvh] bg-background">
+      <div className="h-1 bg-muted safe-top" role="progressbar" aria-valuemin={1} aria-valuemax={4} aria-valuenow={step} aria-label={`Passo ${step} de 4`}>
+        <motion.div className="h-full bg-primary rounded-r-full" initial={false} animate={{ width: `${(step / 4) * 100}%` }} transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }} />
       </div>
 
-      <div className="relative min-h-[100dvh] flex flex-col px-6 py-12">
-        <div className="flex items-center gap-4 mb-8">
+      <div className="relative min-h-[calc(100dvh-4px)] flex flex-col px-6 pt-3 pb-8">
+        <div className="h-12 flex items-center -ml-2 mb-4">
           <button
+            type="button"
             onClick={() => (step === 1 ? navigate("/") : step === 4 ? null : setStep((s) => s - 1))}
-            className={`text-white/70 hover:text-white font-bold ${step === 4 ? "invisible" : ""}`}
+            aria-label="Voltar"
+            className={`w-10 h-10 rounded-full flex items-center justify-center text-foreground/70 hover:bg-muted hover:text-foreground ${step === 4 ? "invisible" : ""}`}
           >
-            ← Voltar
+            <ChevronLeft className="w-6 h-6" />
           </button>
-          <div className="flex-1 flex gap-2">
-            {[1, 2, 3, 4].map((i) => (
-              <div
-                key={i}
-                className={`flex-1 h-1.5 rounded-full transition-all ${i <= step ? "bg-secondary" : "bg-white/20"}`}
-              />
-            ))}
-          </div>
         </div>
 
         <motion.div
           key={step}
-          initial={{ opacity: 0, x: 40 }}
+          initial={{ opacity: 0, x: 24 }}
           animate={{ opacity: 1, x: 0 }}
-          className="max-w-md mx-auto w-full"
+          transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+          className="max-w-md mx-auto w-full flex-1 flex flex-col"
         >
           {step === 1 && (
             <>
-              <div className="text-center mb-8">
-                <Heart className="w-12 h-12 text-secondary fill-secondary mx-auto mb-4" />
-                <h1 className="text-3xl font-black text-white">Criar conta</h1>
-                <p className="text-white/60 mt-2">Comece a encontrar a sua pessoa</p>
+              <div className="mb-8">
+                <h1 className="font-display text-[32px] leading-tight font-bold tracking-[-0.025em] text-foreground">Cria a tua conta</h1>
+                <p className="text-muted-foreground font-normal mt-2">É grátis e demora menos de um minuto.</p>
               </div>
 
               <div className="space-y-4">
                 <div className="relative">
-                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-secondary/60" />
+                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-muted-foreground" />
                   <Input
                     type="email"
+                    autoComplete="email"
+                    inputMode="email"
                     value={form.email}
                     onChange={(e) => set("email", e.target.value)}
                     placeholder="Email"
-                    className="pl-12 h-14 bg-white/10 border-2 border-secondary/30 focus:border-secondary text-white placeholder:text-white/40 rounded-2xl text-base"
+                    className="pl-11 h-12 bg-input-background border-transparent text-foreground placeholder:text-muted-foreground rounded-xl text-[16px] focus-visible:ring-offset-0"
                   />
                 </div>
 
                 <div className="relative">
-                  <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-secondary/60" />
+                  <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-muted-foreground" />
                   <Input
                     type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
                     value={form.password}
                     onChange={(e) => set("password", e.target.value)}
                     placeholder="Senha (mín. 6 caracteres)"
-                    className="pl-12 pr-12 h-14 bg-white/10 border-2 border-secondary/30 focus:border-secondary text-white placeholder:text-white/40 rounded-2xl text-base"
+                    className="pl-11 pr-12 h-12 bg-input-background border-transparent text-foreground placeholder:text-muted-foreground rounded-xl text-[16px] focus-visible:ring-offset-0"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-secondary/60 hover:text-secondary"
+                    aria-label={showPassword ? "Esconder senha" : "Mostrar senha"}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground"
                   >
-                    {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                    {showPassword ? <EyeOff className="w-[18px] h-[18px]" /> : <Eye className="w-[18px] h-[18px]" />}
                   </button>
                 </div>
               </div>
@@ -210,20 +207,19 @@ export function TelaRegisto() {
 
           {step === 2 && (
             <>
-              <div className="text-center mb-8">
-                <Sparkles className="w-12 h-12 text-secondary mx-auto mb-4" />
-                <h1 className="text-3xl font-black text-white">O seu perfil</h1>
-                <p className="text-white/60 mt-2">Conte-nos sobre você</p>
+              <div className="mb-8">
+                <h1 className="font-display text-[32px] leading-tight font-bold tracking-[-0.025em] text-foreground">Fala-nos de ti</h1>
+                <p className="text-muted-foreground font-normal mt-2">Isto aparece no teu cartão.</p>
               </div>
 
               <div className="space-y-4">
                 <div className="relative">
-                  <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-secondary/60" />
+                  <User className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-muted-foreground" />
                   <Input
                     value={form.name}
                     onChange={(e) => set("name", e.target.value)}
                     placeholder="Nome completo"
-                    className="pl-12 h-14 bg-white/10 border-2 border-secondary/30 focus:border-secondary text-white placeholder:text-white/40 rounded-2xl text-base"
+                    className="pl-11 h-12 bg-input-background border-transparent text-foreground placeholder:text-muted-foreground rounded-xl text-[16px] focus-visible:ring-offset-0"
                   />
                 </div>
 
@@ -234,30 +230,30 @@ export function TelaRegisto() {
                   placeholder="Idade"
                   min={18}
                   max={99}
-                  className="h-14 bg-white/10 border-2 border-secondary/30 focus:border-secondary text-white placeholder:text-white/40 rounded-2xl text-base px-5"
+                  className="h-12 bg-input-background border-transparent text-foreground placeholder:text-muted-foreground rounded-xl text-[16px] focus-visible:ring-offset-0 px-5"
                 />
 
                 <div className="relative">
-                  <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-secondary/60 z-10" />
-                  <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-secondary/60 z-10 pointer-events-none" />
+                  <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-muted-foreground z-10" />
+                  <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-muted-foreground z-10 pointer-events-none" />
                   <select
                     value={form.location}
                     onChange={(e) => set("location", e.target.value)}
-                    className="w-full pl-12 pr-10 h-14 bg-white/10 border-2 border-secondary/30 focus:border-secondary text-white rounded-2xl text-base appearance-none cursor-pointer"
+                    className="w-full pl-11 pr-10 h-12 bg-input-background text-foreground rounded-xl text-[16px] appearance-none cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {ANGOLA_PROVINCES.map((p) => (
-                      <option key={p} value={p} className="bg-black text-white">{p}</option>
+                      <option key={p} value={p}>{p}</option>
                     ))}
                   </select>
                 </div>
 
                 <div className="relative">
-                  <Briefcase className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-secondary/60" />
+                  <Briefcase className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-muted-foreground" />
                   <Input
                     value={form.work}
                     onChange={(e) => set("work", e.target.value)}
                     placeholder="Profissão (opcional)"
-                    className="pl-12 h-14 bg-white/10 border-2 border-secondary/30 focus:border-secondary text-white placeholder:text-white/40 rounded-2xl text-base"
+                    className="pl-11 h-12 bg-input-background border-transparent text-foreground placeholder:text-muted-foreground rounded-xl text-[16px] focus-visible:ring-offset-0"
                   />
                 </div>
               </div>
@@ -266,15 +262,14 @@ export function TelaRegisto() {
 
           {step === 3 && (
             <>
-              <div className="text-center mb-8">
-                <Heart className="w-12 h-12 text-secondary fill-secondary mx-auto mb-4" />
-                <h1 className="text-3xl font-black text-white">Preferências</h1>
-                <p className="text-white/60 mt-2">Quem você quer conhecer?</p>
+              <div className="mb-8">
+                <h1 className="font-display text-[32px] leading-tight font-bold tracking-[-0.025em] text-foreground">Quem queres conhecer?</h1>
+                <p className="text-muted-foreground font-normal mt-2">Podes mudar isto mais tarde nos filtros.</p>
               </div>
 
               <div className="space-y-4">
                 <div>
-                  <label className="text-white/80 text-sm font-bold mb-2 block">Género</label>
+                  <label className="text-foreground text-[15px] font-semibold mb-2 block">Género</label>
                   <div className="grid grid-cols-3 gap-2">
                     {[
                       { v: "male", l: "Homem" },
@@ -284,10 +279,12 @@ export function TelaRegisto() {
                       <button
                         key={v}
                         onClick={() => set("gender", v)}
-                        className={`py-3 rounded-2xl font-bold text-sm transition-all ${
+                        type="button"
+                        aria-pressed={form.gender === v}
+                        className={`h-12 rounded-full font-semibold text-[15px] border transition-colors ${
                           form.gender === v
-                            ? "bg-secondary text-black"
-                            : "bg-white/10 text-white border-2 border-white/20 hover:border-secondary/50"
+                            ? "border-primary bg-primary/5 text-primary"
+                            : "border-border text-foreground hover:border-foreground/40"
                         }`}
                       >
                         {l}
@@ -297,7 +294,7 @@ export function TelaRegisto() {
                 </div>
 
                 <div>
-                  <label className="text-white/80 text-sm font-bold mb-2 block">Procuro</label>
+                  <label className="text-foreground text-[15px] font-semibold mb-2 block">Procuro</label>
                   <div className="grid grid-cols-3 gap-2">
                     {[
                       { v: "women", l: "Mulheres" },
@@ -307,10 +304,12 @@ export function TelaRegisto() {
                       <button
                         key={v}
                         onClick={() => set("looking_for", v)}
-                        className={`py-3 rounded-2xl font-bold text-sm transition-all ${
+                        type="button"
+                        aria-pressed={form.looking_for === v}
+                        className={`h-12 rounded-full font-semibold text-[15px] border transition-colors ${
                           form.looking_for === v
-                            ? "bg-secondary text-black"
-                            : "bg-white/10 text-white border-2 border-white/20 hover:border-secondary/50"
+                            ? "border-primary bg-primary/5 text-primary"
+                            : "border-border text-foreground hover:border-foreground/40"
                         }`}
                       >
                         {l}
@@ -320,13 +319,13 @@ export function TelaRegisto() {
                 </div>
 
                 <div>
-                  <label className="text-white/80 text-sm font-bold mb-2 block">Sobre mim (opcional)</label>
+                  <label className="text-foreground text-[15px] font-semibold mb-2 block">Sobre mim (opcional)</label>
                   <Textarea
                     value={form.bio}
                     onChange={(e) => set("bio", e.target.value)}
-                    placeholder="Conte algo sobre você..."
+                    placeholder="Uma frase sobre ti"
                     rows={3}
-                    className="bg-white/10 border-2 border-secondary/30 focus:border-secondary text-white placeholder:text-white/40 rounded-2xl text-base px-5 py-4 resize-none"
+                    className="bg-input-background border-transparent text-foreground placeholder:text-muted-foreground rounded-xl text-[16px] focus-visible:ring-offset-0 px-4 py-3 resize-none"
                   />
                 </div>
               </div>
@@ -336,14 +335,13 @@ export function TelaRegisto() {
           {/* ── Passo 4: Foto ── */}
           {step === 4 && accountCreated && (
             <>
-              <div className="text-center mb-8">
-                <Camera className="w-12 h-12 text-secondary mx-auto mb-4" />
-                <h1 className="text-3xl font-black text-white">Adiciona a tua foto</h1>
-                <p className="text-white/60 mt-2">Perfis com foto têm 10x mais matches!</p>
+              <div className="mb-8">
+                <h1 className="font-display text-[32px] leading-tight font-bold tracking-[-0.025em] text-foreground">Adiciona uma foto</h1>
+                <p className="text-muted-foreground font-normal mt-2">Com foto, as pessoas sabem com quem estão a falar.</p>
               </div>
               <div className="flex flex-col items-center gap-6">
                 <button onClick={() => fileRef.current?.click()}
-                  className="relative w-52 h-52 rounded-3xl overflow-hidden border-4 border-secondary/50 hover:border-secondary transition-all bg-white/10 flex items-center justify-center">
+                  className="relative w-48 aspect-[2/3] rounded-2xl overflow-hidden border-2 border-dashed border-foreground/15 hover:border-primary/60 transition-colors bg-muted flex items-center justify-center">
                   {photoPreview ? (
                     <>
                       <img src={photoPreview} alt="foto" className="w-full h-full object-cover" />
@@ -354,52 +352,54 @@ export function TelaRegisto() {
                     </>
                   ) : (
                     <div className="text-center">
-                      <Camera className="w-12 h-12 text-secondary/60 mx-auto mb-2" />
-                      <p className="text-white/60 text-sm font-bold">Toca para escolher</p>
+                      <span className="w-12 h-12 rounded-full bg-primary text-white flex items-center justify-center mx-auto mb-2 shadow-md">
+                        <Camera className="w-6 h-6" />
+                      </span>
+                      <p className="text-foreground text-sm font-semibold">Escolher foto</p>
                     </div>
                   )}
                 </button>
                 <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoSelect} />
                 <Button onClick={handleUploadAndFinish} disabled={uploadingPhoto}
-                  className="w-full h-14 bg-gradient-to-r from-secondary to-[#FFD700] text-black text-lg rounded-2xl font-black shadow-xl">
-                  {uploadingPhoto ? "A carregar..." : photoFile ? "Guardar e entrar" : "Entrar sem foto →"}
+                  className="w-full h-12 rounded-full text-[16px] font-semibold">
+                  {uploadingPhoto ? "A enviar…" : photoFile ? "Guardar e entrar" : "Saltar por agora"}
                 </Button>
                 {!photoFile && (
-                  <p className="text-white/40 text-xs text-center">Podes adicionar fotos mais tarde no perfil</p>
+                  <p className="text-muted-foreground text-xs text-center font-normal">Podes adicionar fotos mais tarde no teu perfil.</p>
                 )}
               </div>
             </>
           )}
 
           {error && (
-            <p className="text-red-400 text-sm text-center font-medium mt-4">{error}</p>
+            <p role="alert" className="text-destructive text-sm font-medium mt-4">{error}</p>
           )}
 
           {step < 4 && (
-            <div className="mt-8">
+            <div className="mt-auto pt-8">
               {step < 3 ? (
                 <Button
                   onClick={handleNext}
-                  className="w-full h-14 bg-gradient-to-r from-secondary to-[#FFD700] text-black text-lg rounded-2xl font-black shadow-xl"
+                  className="w-full h-12 rounded-full text-[16px] font-semibold"
                 >
-                  Continuar →
+                  Continuar
                 </Button>
               ) : (
                 <Button
                   onClick={handleSubmit}
                   disabled={loading}
-                  className="w-full h-14 bg-gradient-to-r from-secondary to-[#FFD700] text-black text-lg rounded-2xl font-black shadow-xl"
+                  className="w-full h-12 rounded-full text-[16px] font-semibold"
                 >
-                  {loading ? "A criar conta..." : "Criar conta"}
+                  {loading ? "A criar conta…" : "Criar conta"}
                 </Button>
               )}
             </div>
           )}
 
           {step === 1 && (
-            <p className="text-center text-white/50 text-sm mt-4">
-              Já tem conta?{" "}
-              <button onClick={() => navigate("/")} className="text-secondary font-black hover:underline">
+            <p className="text-center text-muted-foreground text-sm mt-4 font-normal">
+              Já tens conta?{" "}
+              <button type="button" onClick={() => navigate("/")} className="text-primary font-semibold hover:underline underline-offset-4">
                 Entrar
               </button>
             </p>

@@ -9,9 +9,16 @@ from jose import jwt, JWTError
 from database import get_db, cleanup_old_data
 from notif_manager import notif_manager
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from config import ADMIN_USER as ADMIN_USERNAME, ADMIN_PASSWORD, ADMIN_ENABLED, SECRET_KEY, ALGORITHM
+from config import ADMIN_USER as ADMIN_USERNAME, ADMIN_PASSWORD, ADMIN_ENABLED, SECRET_KEY, ALGORITHM, is_admin_email
+from auth_utils import get_current_user_id
 
 router = APIRouter()
+
+
+async def _sequential(*awaitables):
+    """Await queries one by one. An asyncpg connection runs a single query at a time,
+    so asyncio.gather() on the same `db` raises "another operation is in progress"."""
+    return [await a for a in awaitables]
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -45,12 +52,175 @@ async def admin_login(req: AdminLoginRequest):
     if not secrets.compare_digest(req.username, ADMIN_USERNAME) or not secrets.compare_digest(req.password, ADMIN_PASSWORD):
         raise HTTPException(status_code=401, detail="Credenciais inválidas")
 
-    token = jwt.encode(
-        {"admin": True, "sub": req.username, "exp": datetime.utcnow() + timedelta(days=1)},
+    return {"token": _issue_admin_token(req.username)}
+
+
+def _issue_admin_token(subject: str) -> str:
+    return jwt.encode(
+        {"admin": True, "sub": subject, "exp": datetime.utcnow() + timedelta(days=1)},
         SECRET_KEY,
         algorithm=ALGORITHM,
     )
-    return {"token": token}
+
+
+@router.post("/session")
+async def admin_session_from_account(
+    user_id: str = Depends(get_current_user_id),
+    db: asyncpg.Connection = Depends(get_db),
+):
+    """Exchange a normal app session for an admin token when the account's email is an admin email."""
+    email = await db.fetchval("SELECT email FROM users WHERE id=$1", user_id)
+    if not is_admin_email(email):
+        raise HTTPException(status_code=403, detail="Esta conta não tem acesso de administração")
+    return {"token": _issue_admin_token(email)}
+
+
+@router.get("/inbox-counts")
+async def inbox_counts(
+    db: asyncpg.Connection = Depends(get_db),
+    _admin=Depends(get_admin_user),
+):
+    open_tickets, open_reports = await _sequential(
+        db.fetchval("SELECT COUNT(*) FROM support_tickets WHERE status='open'"),
+        db.fetchval("SELECT COUNT(*) FROM reports WHERE status='open'"),
+    )
+    return {"open_tickets": open_tickets, "open_reports": open_reports}
+
+
+# ── Ajuda (support tickets) ───────────────────────────────────────────────────
+
+class ReplyRequest(BaseModel):
+    reply: str
+
+
+def _iso(d: dict, *keys: str) -> dict:
+    for k in keys:
+        if d.get(k) is not None:
+            d[k] = d[k].isoformat()
+    return d
+
+
+def _first_photo(raw) -> str:
+    try:
+        photos = json.loads(raw) if raw else []
+        return photos[0] if photos else ""
+    except Exception:
+        return ""
+
+
+@router.get("/support")
+async def list_support_tickets(
+    status: str = "open",
+    db: asyncpg.Connection = Depends(get_db),
+    _admin=Depends(get_admin_user),
+):
+    where = "" if status == "all" else "WHERE t.status = $1"
+    args = [] if status == "all" else [status]
+    rows = await db.fetch(
+        f"""SELECT t.id, t.subject, t.message, t.status, t.admin_reply, t.replied_at, t.created_at,
+                   u.id AS user_id, u.name, u.email, u.photos
+            FROM support_tickets t JOIN users u ON u.id = t.user_id
+            {where}
+            ORDER BY (t.status = 'open') DESC, t.created_at DESC
+            LIMIT 200""",
+        *args,
+    )
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["photo"] = _first_photo(d.pop("photos"))
+        out.append(_iso(d, "created_at", "replied_at"))
+    return out
+
+
+@router.post("/support/{ticket_id}/reply")
+async def reply_support_ticket(
+    ticket_id: int,
+    req: ReplyRequest,
+    db: asyncpg.Connection = Depends(get_db),
+    _admin=Depends(get_admin_user),
+):
+    reply = req.reply.strip()
+    if not 2 <= len(reply) <= 2000:
+        raise HTTPException(status_code=400, detail="A resposta deve ter entre 2 e 2000 caracteres")
+    row = await db.fetchrow(
+        """UPDATE support_tickets SET admin_reply=$1, replied_at=NOW(), status='closed'
+           WHERE id=$2 RETURNING user_id, subject""",
+        reply, ticket_id,
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Pedido não encontrado")
+    try:
+        await notif_manager.notify(row["user_id"], {
+            "type": "support_reply",
+            "ticket_id": ticket_id,
+            "title": "Resposta da equipa AngoTinder",
+            "message": reply[:160],
+        })
+    except Exception:
+        pass
+    return {"success": True}
+
+
+@router.post("/support/{ticket_id}/status")
+async def set_support_status(
+    ticket_id: int,
+    status: str,
+    db: asyncpg.Connection = Depends(get_db),
+    _admin=Depends(get_admin_user),
+):
+    if status not in ("open", "closed"):
+        raise HTTPException(status_code=400, detail="Estado inválido")
+    res = await db.execute("UPDATE support_tickets SET status=$1 WHERE id=$2", status, ticket_id)
+    if res.endswith(" 0"):
+        raise HTTPException(status_code=404, detail="Pedido não encontrado")
+    return {"success": True}
+
+
+# ── Denúncias (reports) ───────────────────────────────────────────────────────
+
+@router.get("/reports")
+async def list_reports(
+    status: str = "open",
+    db: asyncpg.Connection = Depends(get_db),
+    _admin=Depends(get_admin_user),
+):
+    where = "" if status == "all" else "WHERE r.status = $1"
+    args = [] if status == "all" else [status]
+    rows = await db.fetch(
+        f"""SELECT r.id, r.reason, r.details, r.status, r.created_at, r.resolved_at,
+                   rep.id AS reporter_id, rep.name AS reporter_name,
+                   tgt.id AS reported_id, tgt.name AS reported_name, tgt.email AS reported_email,
+                   tgt.photos AS reported_photos,
+                   (SELECT COUNT(*) FROM reports x WHERE x.reported_id = r.reported_id) AS total_reports
+            FROM reports r
+            JOIN users rep ON rep.id = r.reporter_id
+            JOIN users tgt ON tgt.id = r.reported_id
+            {where}
+            ORDER BY (r.status = 'open') DESC, r.created_at DESC
+            LIMIT 200""",
+        *args,
+    )
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["reported_photo"] = _first_photo(d.pop("reported_photos"))
+        out.append(_iso(d, "created_at", "resolved_at"))
+    return out
+
+
+@router.post("/reports/{report_id}/resolve")
+async def resolve_report(
+    report_id: int,
+    db: asyncpg.Connection = Depends(get_db),
+    _admin=Depends(get_admin_user),
+):
+    res = await db.execute(
+        "UPDATE reports SET status='resolved', resolved_at=NOW() WHERE id=$1", report_id
+    )
+    if res.endswith(" 0"):
+        raise HTTPException(status_code=404, detail="Denúncia não encontrada")
+    return {"success": True}
 
 
 @router.get("/stats")
@@ -58,7 +228,6 @@ async def get_stats(
     db: asyncpg.Connection = Depends(get_db),
     _admin=Depends(get_admin_user),
 ):
-    # Execute all stat queries in parallel for speed
     (
         total_users,
         verified_users,
@@ -72,7 +241,7 @@ async def get_stats(
         swipes_today,
         active_24h,
         top_locations,
-    ) = await asyncio.gather(
+    ) = await _sequential(
         db.fetchval("SELECT COUNT(*) FROM users"),
         db.fetchval("SELECT COUNT(*) FROM users WHERE is_verified = 1"),
         db.fetchval("SELECT COUNT(*) FROM matches"),
@@ -155,7 +324,7 @@ async def get_all_users(
     count_params = params[:]
     params += [limit, offset]
 
-    rows, total = await asyncio.gather(
+    rows, total = await _sequential(
         db.fetch(
             f"""SELECT u.id, u.name, u.email, u.age, u.location, u.gender,
                        u.is_verified, u.photos, u.created_at,
@@ -197,7 +366,7 @@ async def get_user_detail(
     if d.get("created_at") and not isinstance(d["created_at"], str):
         d["created_at"] = d["created_at"].isoformat()
 
-    match_count, msg_count, swipe_count = await asyncio.gather(
+    match_count, msg_count, swipe_count = await _sequential(
         db.fetchval("SELECT COUNT(*) FROM matches WHERE user1_id=$1 OR user2_id=$1", user_id),
         db.fetchval("SELECT COUNT(*) FROM messages WHERE sender_id=$1", user_id),
         db.fetchval("SELECT COUNT(*) FROM swipes WHERE swiper_id=$1", user_id),
@@ -295,7 +464,7 @@ async def get_all_matches(
     limit = 30
     offset = (page - 1) * limit
 
-    rows, total = await asyncio.gather(
+    rows, total = await _sequential(
         db.fetch(
             """SELECT m.id, m.created_at,
                       u1.name as user1_name, u1.email as user1_email, u1.photos as user1_photos,
@@ -329,7 +498,7 @@ async def get_recent_activity(
     _admin=Depends(get_admin_user),
 ):
     """Últimas 20 ações: registos, matches e mensagens."""
-    users_recent, matches_recent, msgs_recent = await asyncio.gather(
+    users_recent, matches_recent, msgs_recent = await _sequential(
         db.fetch(
             """SELECT 'register' as type, u.name, u.email, u.created_at as ts
                FROM users u ORDER BY u.created_at DESC LIMIT 10"""

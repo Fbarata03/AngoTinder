@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, field_validator
 import asyncpg
 import httpx
+from config import is_admin_email
 from database import get_db
 from auth_utils import hash_password, verify_password, create_token, get_current_user_id
 from notif_manager import notif_manager
@@ -78,6 +79,7 @@ def parse_user(row) -> dict:
     d.pop("password_hash", None)
     d["photos"] = json.loads(d["photos"]) if d.get("photos") else []
     d["interests"] = json.loads(d["interests"]) if d.get("interests") else []
+    d["is_admin"] = is_admin_email(d.get("email"))
     return d
 
 
@@ -86,6 +88,10 @@ async def register(req: RegisterRequest, db: asyncpg.Connection = Depends(get_db
     existing = await db.fetchrow("SELECT id FROM users WHERE email = $1", req.email)
     if existing:
         raise HTTPException(status_code=400, detail="Este email já está registado")
+    # Email/password sign-up never verifies email ownership, so an admin address
+    # could be squatted. Admin accounts must sign in with Google (verified email).
+    if is_admin_email(req.email):
+        raise HTTPException(status_code=400, detail="Para este email, entra com a Google.")
 
     user_id = str(uuid.uuid4())
     password_hash = hash_password(req.password)

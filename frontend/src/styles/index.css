@@ -53,3 +53,13 @@ input, select, textarea {
 /* Contentor de cards adaptável — dimensionado via flex-1 min-h-0 no TelaDescoberta,
    preenche sempre o espaço disponível acima da barra de ações e do BottomNav. */
 .card-stack { min-height: 220px; }
+
+/* Autofill do browser com as cores do tema (em vez do azul por defeito) */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--foreground);
+  -webkit-box-shadow: 0 0 0 1000px var(--input-background) inset;
+  caret-color: var(--primary);
+  transition: background-color 9999s ease-in-out 0s;
+}

@@ -338,6 +338,23 @@ async def init_db():
             )
         """)
 
+        await conn.execute("""
+            CREATE TABLE IF NOT EXISTS support_tickets (
+                id SERIAL PRIMARY KEY,
+                user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                subject TEXT NOT NULL,
+                message TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'open',
+                admin_reply TEXT DEFAULT NULL,
+                replied_at TIMESTAMP DEFAULT NULL,
+                created_at TIMESTAMP DEFAULT NOW()
+            )
+        """)
+        await conn.execute("CREATE INDEX IF NOT EXISTS idx_support_status ON support_tickets(status, created_at DESC)")
+        await conn.execute("CREATE INDEX IF NOT EXISTS idx_support_user ON support_tickets(user_id, created_at DESC)")
+        await conn.execute("ALTER TABLE reports ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'open'")
+        await conn.execute("ALTER TABLE reports ADD COLUMN IF NOT EXISTS resolved_at TIMESTAMP DEFAULT NULL")
+
         # Índices para melhorar performance e reduzir uso de BD
         await conn.execute("CREATE INDEX IF NOT EXISTS idx_swipes_swiper ON swipes(swiper_id)")
         await conn.execute("CREATE INDEX IF NOT EXISTS idx_swipes_swiped ON swipes(swiped_id)")

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Heart, X, MapPin, Briefcase, GraduationCap, Home, Star, ChevronLeft, ChevronRight, Flag, ShieldOff, AlertTriangle, UserPlus, UserMinus, Users } from "lucide-react";
+import { Heart, X, MapPin, Briefcase, GraduationCap, Home, Star, ChevronLeft, ChevronRight, Flag, ShieldOff, AlertTriangle, UserPlus, UserMinus, Users, BadgeCheck } from "lucide-react";
 import { resolveMediaUrl, User as UserType, safetyApi, socialApi } from "../api";
 import { useApp } from "../context";
 
@@ -148,7 +148,7 @@ export function ProfileModal({
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: "100%", opacity: 0 }}
           transition={{ type: "spring", damping: 30, stiffness: 300 }}
-          className="relative w-full max-w-md max-h-[92dvh] bg-card rounded-t-3xl sm:rounded-3xl overflow-hidden flex flex-col shadow-2xl"
+          className="relative w-full max-w-md max-h-[92dvh] bg-card rounded-t-3xl sm:rounded-2xl overflow-hidden flex flex-col shadow-2xl"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Photo header */}
@@ -160,7 +160,7 @@ export function ProfileModal({
                 className="w-full h-full object-cover"
               />
             ) : (
-              <div className="w-full h-full flex items-center justify-center text-6xl font-black text-white" style={{ backgroundColor: bg }}>
+              <div className="w-full h-full flex items-center justify-center text-6xl font-bold text-white" style={{ backgroundColor: bg }}>
                 {profile.name[0].toUpperCase()}
               </div>
             )}
@@ -185,13 +185,9 @@ export function ProfileModal({
             )}
 
             {profile.is_verified === 1 && (
-              <div className="absolute top-4 left-4">
-                <div className="bg-gradient-to-r from-secondary to-[#FFD700] p-0.5 rounded-full">
-                  <div className="bg-black/80 backdrop-blur-sm px-3 py-1.5 rounded-full flex items-center gap-1">
-                    <Star className="w-3 h-3 text-secondary fill-secondary" />
-                    <span className="text-xs font-black text-secondary">VERIFICADO</span>
-                  </div>
-                </div>
+              <div className="absolute top-4 left-4 bg-black/45 backdrop-blur-md pl-1.5 pr-2.5 py-1 rounded-full flex items-center gap-1">
+                <BadgeCheck className="w-4 h-4 text-white fill-[#1C8CF0]" aria-hidden="true" />
+                <span className="text-xs font-semibold text-white">Verificado</span>
               </div>
             )}
 
@@ -252,7 +248,7 @@ export function ProfileModal({
                 >
                   <div className="p-4">
                     <div className="flex items-center justify-between mb-3">
-                      <p className="font-black text-sm">Motivo da denúncia</p>
+                      <p className="font-bold text-sm">Motivo da denúncia</p>
                       <button onClick={() => setShowReportForm(false)} className="text-muted-foreground">
                         <X className="w-4 h-4" />
                       </button>
@@ -283,7 +279,7 @@ export function ProfileModal({
                         <button
                           onClick={handleReport}
                           disabled={!reportReason || safetyLoading}
-                          className="w-full py-2 bg-red-500 text-white rounded-xl text-sm font-black disabled:opacity-50 hover:bg-red-600 transition-colors"
+                          className="w-full py-2 bg-red-500 text-white rounded-xl text-sm font-bold disabled:opacity-50 hover:bg-red-600 transition-colors"
                         >
                           {safetyLoading ? "A enviar..." : "Enviar Denúncia"}
                         </button>
@@ -300,8 +296,8 @@ export function ProfileModal({
           {/* Scrollable content */}
           <div className="flex-1 overflow-y-auto px-5 pt-3 pb-28">
             <div className="flex items-baseline gap-2 mb-1">
-              <h2 className="text-2xl font-black">{profile.name}</h2>
-              <span className="text-2xl font-bold text-muted-foreground">{profile.age}</span>
+              <h2 className="font-display text-[28px] leading-tight font-bold tracking-[-0.02em]">{profile.name}</h2>
+              <span className="font-display text-[28px] leading-tight font-normal text-foreground">{profile.age}</span>
             </div>
 
             {/* Social stats */}
@@ -310,12 +306,12 @@ export function ProfileModal({
                 <div className="flex items-center gap-1.5 text-muted-foreground">
                   <Users className="w-3.5 h-3.5" />
                   <span className="text-xs font-bold">
-                    <span className="text-foreground font-black">{followers}</span> seguidores
+                    <span className="text-foreground font-bold">{followers}</span> seguidores
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5 text-muted-foreground">
                   <span className="text-xs font-bold">
-                    <span className="text-foreground font-black">{following}</span> a seguir
+                    <span className="text-foreground font-bold">{following}</span> a seguir
                   </span>
                 </div>
               </div>
@@ -356,10 +352,10 @@ export function ProfileModal({
 
             {profile.interests && profile.interests.length > 0 && (
               <div className="mb-4">
-                <p className="text-xs font-black text-muted-foreground uppercase tracking-wider mb-2">Interesses</p>
+                <p className="text-[15px] font-semibold text-foreground mb-2">Interesses</p>
                 <div className="flex flex-wrap gap-2">
                   {profile.interests.map((interest) => (
-                    <span key={interest} className="px-3 py-1.5 bg-secondary/15 text-primary rounded-xl text-xs font-bold border-2 border-secondary/30">
+                    <span key={interest} className="px-3 py-1.5 bg-card text-foreground rounded-full text-[13px] font-medium border border-border">
                       {interest}
                     </span>
                   ))}
@@ -369,32 +365,33 @@ export function ProfileModal({
           </div>
 
           {/* Fixed action buttons */}
-          <div className="absolute bottom-0 left-0 right-0 bg-card border-t border-primary/10 px-5 py-4 flex gap-3">
+          <div className="absolute bottom-0 left-0 right-0 bg-card border-t border-border px-4 py-3 flex gap-2.5 safe-bottom">
             {onPass && (
               <button
                 onClick={() => { onPass(); onClose(); }}
-                className="flex-1 h-14 rounded-2xl border-4 border-black/10 dark:border-white/15 hover:border-primary/50 flex items-center justify-center gap-2 font-black transition-all"
+                type="button"
+                className="flex-1 h-12 rounded-full border border-border bg-card hover:bg-muted flex items-center justify-center gap-2 font-semibold text-[15px] text-foreground transition-colors"
               >
-                <X className="w-5 h-5 text-primary/60" />
-                <span className="text-primary/60">Passar</span>
+                <X className="w-5 h-5 text-[#E0243B]" strokeWidth={3} />
+                Passar
               </button>
             )}
             {showFollowBtn && (
               <button
                 onClick={handleFollowToggle}
                 disabled={followLoading || !statsLoaded}
-                className={`flex-1 h-14 rounded-2xl flex items-center justify-center gap-2 font-black shadow-lg transition-all disabled:opacity-60 ${
+                className={`flex-1 h-12 rounded-full flex items-center justify-center gap-2 font-semibold text-[15px] transition-colors disabled:opacity-60 ${
                   isFollowing
-                    ? "bg-white dark:bg-white/10 border-4 border-secondary/50 text-foreground hover:border-red-400"
-                    : "bg-gradient-to-r from-[#CE1126] via-[#8B0000] to-black text-white hover:opacity-90"
+                    ? "bg-card border border-border text-foreground hover:bg-muted"
+                    : "bg-primary text-white hover:bg-primary/90"
                 }`}
               >
                 {followLoading ? (
-                  <span className="text-sm">{isFollowing ? "A deixar..." : "A seguir..."}</span>
+                  <span className="text-sm">{isFollowing ? "A deixar…" : "A seguir…"}</span>
                 ) : isFollowing ? (
                   <>
                     <UserMinus className="w-5 h-5" />
-                    <span>Seguindo</span>
+                    <span>A seguir</span>
                   </>
                 ) : (
                   <>
@@ -407,10 +404,11 @@ export function ProfileModal({
             {onLike && (
               <button
                 onClick={() => { onLike(); onClose(); }}
-                className="flex-1 h-14 rounded-2xl bg-gradient-to-r from-secondary to-[#FFD700] flex items-center justify-center gap-2 font-black shadow-lg hover:opacity-90 transition-all"
+                type="button"
+                className="flex-1 h-12 rounded-full bg-primary text-white flex items-center justify-center gap-2 font-semibold text-[15px] hover:bg-primary/90 transition-colors shadow-[0_6px_16px_-6px_rgba(206,17,38,0.6)]"
               >
-                <Heart className="w-5 h-5 text-black fill-black" />
-                <span className="text-black">{likeLabel}</span>
+                <Heart className="w-5 h-5 fill-current" />
+                {likeLabel}
               </button>
             )}
           </div>

@@ -42,6 +42,18 @@ ADMIN_USER: str = _optional("ADMIN_USER")
 ADMIN_PASSWORD: str = _optional("ADMIN_PASSWORD")
 ADMIN_ENABLED: bool = bool(ADMIN_USER and ADMIN_PASSWORD)
 
+# App accounts (by email) that get the admin panel and the support inbox inside the
+# normal app, without the separate admin password. Comma-separated; override via env.
+ADMIN_EMAILS: frozenset[str] = frozenset(
+    e.strip().lower()
+    for e in _optional("ADMIN_EMAILS", "felibarata03@gmail.com").split(",")
+    if e.strip()
+)
+
+
+def is_admin_email(email: str | None) -> bool:
+    return bool(email) and email.strip().lower() in ADMIN_EMAILS
+
 # ── CORS ──────────────────────────────────────────────────────────────────────
 _DEFAULT_ORIGINS = [
     "http://localhost:5173",

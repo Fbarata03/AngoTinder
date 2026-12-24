@@ -122,6 +122,8 @@ export interface User {
   last_active_at?: string;
   incognito_mode?: number;
   is_online?: boolean;
+  /** True when this account's email is an AngoTinder admin email (server-decided). */
+  is_admin?: boolean;
 }
 
 export interface AuthResponse {
@@ -434,4 +436,22 @@ export const safetyApi = {
       method: "POST",
       body: JSON.stringify({ reported_id: reportedId, reason, details: details || "" }),
     }),
+};
+
+export interface SupportTicket {
+  id: number;
+  subject: string;
+  message: string;
+  status: "open" | "closed";
+  admin_reply: string | null;
+  replied_at: string | null;
+  created_at: string;
+}
+
+export const supportApi = {
+  create: (subject: string, message: string) =>
+    request<SupportTicket>("/support/", { method: "POST", body: JSON.stringify({ subject, message }) }),
+  mine: () => request<SupportTicket[]>("/support/mine"),
+  /** Trades the normal session for an admin-panel token (only works for admin accounts). */
+  openAdminSession: () => request<{ token: string }>("/admin/session", { method: "POST" }),
 };

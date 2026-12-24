@@ -607,9 +607,25 @@ async def get_top_picks(
         user_id,
     )
 
-    reasons = ["Compartilha seus interesses", "Mora perto de você", "Perfil muito ativo",
-               "Match em potencial", "Curtiu suas fotos", "Perfil verificado"]
-    return [{**parse_user(r), "reason": reasons[i % len(reasons)]} for i, r in enumerate(rows)]
+    me = await db.fetchrow("SELECT location, interests FROM users WHERE id=$1", user_id)
+    my_location = ((me["location"] if me else "") or "").strip().lower()
+    my_interests = set(json.loads(me["interests"]) if me and me["interests"] else [])
+
+    def reason_for(user: dict) -> str:
+        # Every label must be true for this profile — never a canned rotation.
+        shared = my_interests.intersection(user.get("interests") or [])
+        if shared:
+            return f"Também gosta de {sorted(shared)[0]}"
+        if my_location and (user.get("location") or "").strip().lower() == my_location:
+            return f"Também é de {user['location']}"
+        if user.get("is_verified") == 1:
+            return "Perfil verificado"
+        if user.get("is_online"):
+            return "Online agora"
+        return "Escolha de hoje"
+
+    picks = [parse_user(r) for r in rows]
+    return [{**p, "reason": reason_for(p)} for p in picks]
 
 
 @router.delete("/me/swipes")

@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Heart, X, MapPin, Briefcase, Star, Sparkles, RotateCcw, Zap, Sliders, UserPlus, UserCheck } from "lucide-react";
+import { Heart, X, MapPin, Briefcase, Star, RotateCcw, Sliders, UserPlus, UserCheck, BadgeCheck, ChevronUp } from "lucide-react";
+import { ProfileModal } from "./ProfileModal";
 import { Button } from "./ui/button";
 import { useNavigate } from "react-router";
 import { motion, useMotionValue, useTransform, animate, MotionValue } from "motion/react";
-import { AfricanPattern } from "./AfricanPatterns";
+import { HeaderIconButton, Wordmark } from "./ScreenHeader";
 import { BottomNav } from "./BottomNav";
 import { MatchModal } from "./MatchModal";
 import { FiltersModal, Filters } from "./FiltersModal";
@@ -56,7 +57,7 @@ function PhotoPlaceholder({ name, className = "" }: { name: string; className?: 
       </svg>
       <div className="relative z-10 mb-[18%]">
         <div className="w-24 h-24 rounded-full bg-white/20 backdrop-blur-sm border-4 border-white/35 flex items-center justify-center shadow-2xl">
-          <span className="text-white font-black drop-shadow-lg" style={{ fontSize: "clamp(1.5rem, 5vw, 2.2rem)" }}>
+          <span className="text-white font-bold drop-shadow-lg" style={{ fontSize: "clamp(1.5rem, 5vw, 2.2rem)" }}>
             {initials}
           </span>
         </div>
@@ -77,9 +78,11 @@ interface SwipeCardProps {
   onAddFriend?: () => void;
   /** Whether a friend request was already sent */
   friendSent?: boolean;
+  /** Opens the full profile sheet */
+  onOpenProfile?: () => void;
 }
 
-function SwipeCard({ profile, onSwipe, isTop, onXReady, onAddFriend, friendSent }: SwipeCardProps) {
+function SwipeCard({ profile, onSwipe, isTop, onXReady, onAddFriend, friendSent, onOpenProfile }: SwipeCardProps) {
   const [currentPhoto, setCurrentPhoto] = useState(0);
   const x = useMotionValue(0);
   const rotate = useTransform(x, [-220, 220], [-28, 28]);
@@ -119,7 +122,7 @@ function SwipeCard({ profile, onSwipe, isTop, onXReady, onAddFriend, friendSent 
       whileDrag={{ scale: 1.02 }}
       className={`absolute inset-0 ${isTop ? "cursor-grab active:cursor-grabbing z-10" : "pointer-events-none z-0"}`}
     >
-      <div className="relative w-full h-full rounded-3xl overflow-hidden shadow-2xl">
+      <div className="relative w-full h-full rounded-2xl overflow-hidden bg-muted shadow-[0_10px_30px_-12px_rgba(28,23,18,0.45)]">
         {/* Full-size photo background */}
         {hasPhotos ? (
           <img
@@ -152,31 +155,19 @@ function SwipeCard({ profile, onSwipe, isTop, onXReady, onAddFriend, friendSent 
           </div>
         )}
 
-        {/* Verified badge — only on top card */}
-        {isTop && profile.is_verified === 1 && (
-          <div className="absolute top-5 left-4 z-20">
-            <div className="bg-gradient-to-r from-secondary to-[#FFD700] p-0.5 rounded-full">
-              <div className="bg-black/80 backdrop-blur-sm px-3 py-1.5 rounded-full flex items-center gap-1">
-                <Star className="w-3 h-3 text-secondary fill-secondary" />
-                <span className="text-xs font-bold text-secondary">VERIFICADO</span>
-              </div>
-            </div>
-          </div>
-        )}
-
         {/* Online badge */}
         {isTop && profile.is_online && (
-          <div className="absolute top-5 right-4 z-20">
-            <div className="bg-black/70 backdrop-blur-sm px-2.5 py-1 rounded-full flex items-center gap-1.5 border border-green-400/40">
-              <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse" />
-              <span className="text-xs font-bold text-green-300">online</span>
+          <div className="absolute top-5 left-4 z-20 pointer-events-none">
+            <div className="bg-black/45 backdrop-blur-md pl-2 pr-2.5 py-1 rounded-full flex items-center gap-1.5">
+              <span className="w-2 h-2 bg-[#2BD67B] rounded-full" />
+              <span className="text-xs font-semibold text-white">Online agora</span>
             </div>
           </div>
         )}
 
         {/* Bottom gradient — only on top card */}
         {isTop && (
-          <div className="absolute bottom-0 left-0 right-0 h-3/5 bg-gradient-to-t from-black/95 via-black/50 to-transparent pointer-events-none z-10" />
+          <div className="absolute bottom-0 left-0 right-0 h-1/2 bg-gradient-to-t from-black/85 via-black/40 to-transparent pointer-events-none z-10" />
         )}
 
         {/* Interests tags — only on top card */}
@@ -185,7 +176,7 @@ function SwipeCard({ profile, onSwipe, isTop, onXReady, onAddFriend, friendSent 
             {profile.interests.slice(0, 3).map((interest) => (
               <span
                 key={interest}
-                className="bg-white/20 backdrop-blur-sm text-white text-xs font-bold px-2.5 py-1 rounded-full border border-white/30"
+                className="bg-white/18 backdrop-blur-md text-white text-xs font-semibold px-2.5 py-1 rounded-full"
               >
                 {interest}
               </span>
@@ -198,34 +189,52 @@ function SwipeCard({ profile, onSwipe, isTop, onXReady, onAddFriend, friendSent 
         <div className="absolute bottom-0 left-0 right-0 px-5 pb-5 z-20">
           <div className="flex items-end justify-between gap-2">
             <div className="pointer-events-none flex-1 min-w-0">
-              <div className="flex items-baseline gap-2 mb-2">
-                <h2 className="text-[clamp(1.6rem,5vw,2rem)] font-black text-white drop-shadow-lg leading-tight">{profile.name}</h2>
-                <span className="text-2xl font-black text-white/90">{profile.age}</span>
+              <div className="flex items-center gap-2 mb-1.5">
+                <h2 className="font-display text-[30px] font-bold tracking-[-0.02em] text-white leading-tight truncate">
+                  {profile.name} <span className="font-normal">{profile.age}</span>
+                </h2>
+                {profile.is_verified === 1 && (
+                  <BadgeCheck className="w-6 h-6 flex-shrink-0 text-white fill-[#1C8CF0]" aria-label="Perfil verificado" />
+                )}
               </div>
               <div className="space-y-1">
                 <div className="flex items-center gap-2 text-white/90">
-                  <MapPin className="w-3.5 h-3.5 text-secondary flex-shrink-0" />
-                  <span className="font-medium text-sm">{profile.location}</span>
+                  <MapPin className="w-4 h-4 flex-shrink-0" />
+                  <span className="font-medium text-[15px]">{profile.location}</span>
                 </div>
                 {profile.work && (
                   <div className="flex items-center gap-2 text-white/80">
-                    <Briefcase className="w-3.5 h-3.5 text-secondary/80 flex-shrink-0" />
-                    <span className="font-medium text-sm">{profile.work}</span>
+                    <Briefcase className="w-4 h-4 flex-shrink-0" />
+                    <span className="font-medium text-[15px] truncate">{profile.work}</span>
                   </div>
                 )}
               </div>
               {profile.bio && (
-                <p className="text-white/80 text-sm mt-2 line-clamp-2 leading-relaxed">{profile.bio}</p>
+                <p className="text-white/85 text-[15px] font-normal mt-2 line-clamp-2 leading-snug">{profile.bio}</p>
               )}
             </div>
+            <div className="flex flex-col gap-2 flex-shrink-0">
+            {onOpenProfile && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onOpenProfile(); }}
+                onPointerDown={(e) => e.stopPropagation()}
+                aria-label={`Ver perfil completo de ${profile.name}`}
+                title="Ver perfil completo"
+                className="w-11 h-11 rounded-full bg-white text-[#1c1712] flex items-center justify-center shadow-lg active:scale-95 transition-transform"
+              >
+                <ChevronUp className="w-6 h-6" strokeWidth={2.5} />
+              </button>
+            )}
             {onAddFriend && (
               <button
                 onClick={(e) => { e.stopPropagation(); onAddFriend(); }}
-                title={friendSent ? "Pedido enviado" : "Adicionar como amigo"}
+                title={friendSent ? "Pedido de amizade enviado" : "Adicionar como amigo"}
+                aria-label={friendSent ? "Pedido de amizade enviado" : "Adicionar como amigo"}
                 className={`flex-shrink-0 w-11 h-11 rounded-full backdrop-blur-sm border flex items-center justify-center transition-all shadow-lg ${
                   friendSent
-                    ? "bg-green-500/80 border-green-400/60"
-                    : "bg-white/20 border-white/40 hover:bg-white/35 active:scale-95"
+                    ? "bg-[#14A86B] border-transparent"
+                    : "bg-white/15 border-white/30 hover:bg-white/25 active:scale-95"
                 }`}
               >
                 {friendSent
@@ -234,27 +243,51 @@ function SwipeCard({ profile, onSwipe, isTop, onXReady, onAddFriend, friendSent 
                 }
               </button>
             )}
+            </div>
           </div>
         </div>
         )}
 
-        {/* GOSTEI overlay */}
+        {/* Carimbos ao arrastar */}
         <motion.div style={{ opacity: likeOpacity }}
-          className="absolute top-16 right-5 z-30 bg-gradient-to-br from-secondary via-[#FFD700] to-secondary p-1 rounded-2xl rotate-12 shadow-2xl pointer-events-none">
-          <div className="bg-black px-6 py-3 rounded-2xl">
-            <span className="text-secondary font-black text-xl drop-shadow-lg">GOSTEI</span>
-          </div>
+          className="absolute top-12 left-6 z-30 -rotate-[14deg] border-[5px] border-[#2BD67B] rounded-xl px-3 py-0.5 pointer-events-none">
+          <span className="font-display text-[40px] font-extrabold tracking-[0.02em] text-[#2BD67B] leading-none">GOSTO</span>
         </motion.div>
-
-        {/* NOPE overlay */}
         <motion.div style={{ opacity: nopeOpacity }}
-          className="absolute top-16 left-5 z-30 bg-gradient-to-br from-[#CE1126] to-[#8B0000] p-1 rounded-2xl -rotate-12 shadow-2xl pointer-events-none">
-          <div className="bg-black px-6 py-3 rounded-2xl">
-            <span className="text-[#CE1126] font-black text-xl drop-shadow-lg">NOPE</span>
-          </div>
+          className="absolute top-12 right-6 z-30 rotate-[14deg] border-[5px] border-[#FF4458] rounded-xl px-3 py-0.5 pointer-events-none">
+          <span className="font-display text-[40px] font-extrabold tracking-[0.02em] text-[#FF4458] leading-none">NÃO</span>
         </motion.div>
       </div>
     </motion.div>
+  );
+}
+
+/** Round action button under the card: white disc, coloured glyph, soft drop shadow. */
+function ActionButton({
+  label, onClick, disabled, size, tone, children,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  size: "sm" | "lg";
+  tone: string;
+  children: React.ReactNode;
+}) {
+  const dim = size === "lg" ? "w-[64px] h-[64px]" : "w-[48px] h-[48px]";
+  return (
+    <motion.button
+      type="button"
+      whileTap={{ scale: 0.88 }}
+      transition={{ type: "spring", stiffness: 500, damping: 25 }}
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      style={{ color: tone }}
+      className={`${dim} rounded-full bg-card flex items-center justify-center border border-border shadow-[0_4px_14px_-4px_rgba(28,23,18,0.25)] hover:shadow-[0_6px_18px_-4px_rgba(28,23,18,0.32)] transition-shadow disabled:opacity-35 disabled:cursor-not-allowed`}
+    >
+      {children}
+    </motion.button>
   );
 }
 
@@ -271,11 +304,11 @@ export function TelaDescoberta() {
   const [filters, setFilters] = useState<Filters>({ ageRange: [18, 99], distance: 150, showVerifiedOnly: false, gender: "all", useGps: false });
   const [gpsCoords, setGpsCoords] = useState<{ lat: number; lon: number } | null>(null);
   const [superLikesLeft, setSuperLikesLeft] = useState(() => getSuperLikesInitial());
-  const [boostActive, setBoostActive] = useState(false);
   const [loading, setLoading] = useState(true);
   const [resetting, setResetting] = useState(false);
-  const [onlineCount, setOnlineCount] = useState(0);
+  const [, setOnlineCount] = useState(0);
   const [sentFriendIds, setSentFriendIds] = useState<Set<string>>(new Set());
+  const [viewProfile, setViewProfile] = useState<UserType | null>(null);
 
   // Swipe locking to prevent double-swipes
   const swipingRef = useRef(false);
@@ -494,55 +527,86 @@ export function TelaDescoberta() {
     }
   }, [sentFriendIds]);
 
+  const applyFilters = (f: Filters, coords?: { lat: number; lon: number } | null) => {
+    setFilters(f);
+    if (coords) setGpsCoords(coords);
+    loadProfiles(f, coords);
+  };
+
   if (!isLoggedIn) return null;
+
+  const header = (
+    <header className="safe-top flex-shrink-0 relative z-10">
+      <div className="max-w-md mx-auto w-full px-3 h-14 flex items-center justify-between">
+        <HeaderIconButton label="Top Picks de hoje" onClick={() => navigate("/top-picks")}>
+          <Star className="w-[22px] h-[22px]" />
+        </HeaderIconButton>
+        <Wordmark />
+        <HeaderIconButton label="Filtros" onClick={() => setShowFilters(true)}>
+          <Sliders className="w-[22px] h-[22px]" />
+        </HeaderIconButton>
+      </div>
+    </header>
+  );
 
   if (loading) {
     return (
-      <div className="min-h-[100dvh] bg-gradient-to-br from-[#CE1126] via-[#8B0000] to-black flex items-center justify-center">
-        <div className="text-center">
-          <Heart className="w-20 h-20 text-secondary fill-secondary animate-pulse mx-auto mb-4" />
-          <p className="text-white font-bold text-xl">A carregar perfis...</p>
+      <div className="h-[100dvh] bg-background flex flex-col pb-[76px]">
+        {header}
+        <div className="flex-1 min-h-0 px-3 max-w-md mx-auto w-full flex flex-col">
+          <div className="relative flex-1 rounded-2xl bg-muted overflow-hidden" aria-busy="true" aria-label="A carregar perfis">
+            <div className="absolute inset-0 animate-pulse bg-gradient-to-b from-transparent to-black/5" />
+            <div className="absolute bottom-6 left-5 space-y-2">
+              <div className="h-7 w-40 rounded-md bg-black/10" />
+              <div className="h-4 w-24 rounded-md bg-black/10" />
+            </div>
+          </div>
+          <div className="h-[88px]" />
         </div>
+        <BottomNav active="descobrir" />
       </div>
     );
   }
 
   if (currentIndex >= profiles.length && !loading) {
     return (
-      <div className="min-h-[100dvh] bg-gradient-to-br from-[#CE1126] via-[#8B0000] to-black flex flex-col relative overflow-hidden">
-        <AfricanPattern className="absolute inset-0 text-secondary opacity-10" />
-        <div className="flex-1 flex items-center justify-center px-6 relative z-10">
-          <div className="text-center">
-            <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring" }} className="relative inline-block mb-8">
-              <div className="bg-gradient-to-br from-secondary via-[#FFD700] to-secondary p-2 rounded-full">
-                <div className="bg-black p-8 rounded-full">
-                  <Heart className="w-20 h-20 text-secondary fill-secondary" />
-                </div>
-              </div>
-            </motion.div>
-            <h2 className="text-4xl font-black text-white mb-4">Sem mais perfis!</h2>
-            <p className="text-white/70 mb-8 text-lg">Recarrega para ver mais pessoas 🔥</p>
-            <Button onClick={() => loadProfiles(filters)}
-              className="bg-gradient-to-r from-secondary to-[#FFD700] text-black hover:opacity-90 font-black text-lg px-8 py-6 rounded-2xl shadow-xl">
-              Recarregar
-            </Button>
-            <Button
-              disabled={resetting}
-              onClick={async () => {
-                setResetting(true);
-                try {
-                  await profilesApi.resetSwipes();
-                  loadProfiles(filters);
-                } catch { /* ignore */ } finally {
-                  setResetting(false);
-                }
-              }}
-              className="mt-4 bg-white/10 text-white hover:bg-white/20 font-bold text-base px-8 py-4 rounded-2xl border border-white/20">
-              {resetting ? "A limpar..." : "Recomeçar do zero"}
-            </Button>
+      <div className="h-[100dvh] bg-background flex flex-col pb-[76px]">
+        {header}
+        <div className="flex-1 flex items-center justify-center px-8">
+          <div className="text-center max-w-xs">
+            <div className="mx-auto mb-6 w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center">
+              <MapPin className="w-9 h-9 text-primary" />
+            </div>
+            <h2 className="font-display text-2xl font-bold tracking-[-0.02em] text-foreground">Já viste toda a gente por perto</h2>
+            <p className="text-muted-foreground font-normal mt-2 mb-7">
+              Alarga a distância ou a idade nos filtros, ou volta mais tarde: entram pessoas novas todos os dias.
+            </p>
+            <div className="flex flex-col gap-2.5">
+              <Button onClick={() => setShowFilters(true)} className="h-12 rounded-full text-[15px] font-semibold">
+                Ajustar filtros
+              </Button>
+              <Button
+                variant="ghost"
+                disabled={resetting}
+                onClick={async () => {
+                  setResetting(true);
+                  try {
+                    await profilesApi.resetSwipes();
+                    loadProfiles(filters);
+                  } catch { /* ignore */ } finally {
+                    setResetting(false);
+                  }
+                }}
+                className="h-12 rounded-full text-[15px] font-semibold text-foreground hover:bg-muted hover:text-foreground"
+              >
+                <RotateCcw className="w-4 h-4" />
+                {resetting ? "A recomeçar…" : "Rever perfis que passei"}
+              </Button>
+            </div>
           </div>
         </div>
         <BottomNav active="descobrir" />
+        <FiltersModal isOpen={showFilters} onClose={() => setShowFilters(false)} onApply={applyFilters} initial={filters} />
       </div>
     );
   }
@@ -551,49 +615,10 @@ export function TelaDescoberta() {
   const visibleProfiles = [...profiles.slice(currentIndex, currentIndex + 2)].reverse();
 
   return (
-    <div className="h-[100dvh] bg-gradient-to-br from-[#FFFBF0] via-[#FFF8E1] to-[#FFE4B5] dark:from-[#0b0b10] dark:via-[#101018] dark:to-[#1a1406] flex flex-col relative overflow-hidden pb-24">
-      <AfricanPattern className="absolute top-0 right-0 w-96 h-96 text-primary opacity-5" />
-      <AfricanPattern className="absolute bottom-0 left-0 w-96 h-96 text-secondary opacity-5" />
+    <div className="h-[100dvh] bg-background flex flex-col relative overflow-hidden pb-[76px]">
+      {header}
 
-      <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="px-6 pt-6 max-w-4xl mx-auto w-full relative z-10">
-        <button onClick={() => navigate("/top-picks")}
-          className="w-full bg-gradient-to-r from-secondary via-[#FFD700] to-[#FFA500] p-1 rounded-2xl shadow-lg">
-          <div className="bg-gradient-to-br from-black via-[#1a0000] to-black p-4 rounded-2xl flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="bg-gradient-to-br from-secondary to-[#FFD700] p-2 rounded-xl">
-                <Star className="w-6 h-6 text-black fill-black" />
-              </div>
-              <div className="text-left">
-                <h3 className="font-black text-white">Top Picks de Hoje</h3>
-                <p className="text-secondary text-sm font-bold">Selecionados especialmente para você</p>
-              </div>
-            </div>
-            <Sparkles className="w-6 h-6 text-secondary animate-pulse" />
-          </div>
-        </button>
-      </motion.div>
-
-      <div className="p-6 flex items-center justify-between max-w-4xl mx-auto w-full relative z-10">
-        <div className="flex items-center gap-3">
-          <div className="bg-gradient-to-br from-primary to-[#8B0000] p-2 rounded-2xl">
-            <Heart className="w-7 h-7 text-secondary fill-secondary" />
-          </div>
-          <div>
-            <span className="text-2xl font-black bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">AngoTinder</span>
-            <div className="flex items-center gap-1">
-              <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
-              <span className="text-xs text-muted-foreground font-bold">{boostActive ? "BOOST ATIVO 🔥" : onlineCount > 0 ? `${onlineCount} online` : "ONLINE"}</span>
-            </div>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <button onClick={() => setShowFilters(true)} className="p-3 hover:bg-secondary/10 rounded-2xl transition-colors">
-            <Sliders className="w-6 h-6 text-primary" />
-          </button>
-        </div>
-      </div>
-
-      <div className="flex-1 min-h-0 px-4 sm:px-6 max-w-md mx-auto w-full relative z-10 flex flex-col">
+      <div className="flex-1 min-h-0 px-3 max-w-md mx-auto w-full relative z-10 flex flex-col">
         <div className="card-stack relative flex-1 min-h-0">
           {visibleProfiles.map((profile, revIdx) => {
             const isTop = revIdx === visibleProfiles.length - 1;
@@ -606,40 +631,29 @@ export function TelaDescoberta() {
                 onXReady={isTop ? registerTopCardX : undefined}
                 onAddFriend={isTop ? () => handleAddFriend(profile.id) : undefined}
                 friendSent={isTop ? sentFriendIds.has(profile.id) : undefined}
+                onOpenProfile={isTop ? () => setViewProfile(profile) : undefined}
               />
             );
           })}
         </div>
 
-        <div className="shrink-0 px-2 sm:px-0 pt-3 pb-1 z-20">
-          <div className="max-w-md mx-auto flex items-center justify-center gap-2 sm:gap-4">
-          <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }}
+        <div className="shrink-0 h-[88px] flex items-center justify-center gap-4 z-20">
+          <ActionButton
+            label="Voltar ao perfil anterior"
             onClick={handleRewind}
             disabled={history.length === 0}
-            title="Voltar ao perfil anterior"
-            aria-label="Voltar"
-            className="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-white shadow-xl flex items-center justify-center border-4 border-secondary/30 hover:border-secondary transition-all disabled:opacity-40 disabled:cursor-not-allowed">
-            <RotateCcw className="w-5 h-5 sm:w-7 sm:h-7 text-secondary" strokeWidth={2.5} />
-          </motion.button>
+            size="sm"
+            tone="#C7961A"
+          >
+            <RotateCcw className="w-5 h-5" strokeWidth={2.5} />
+          </ActionButton>
 
-          <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }}
-            onClick={() => handleButtonSwipe("left")}
-            title="Não curtir (Nope)"
-            aria-label="Não curtir"
-            className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-white shadow-2xl flex items-center justify-center border-4 border-[#CE1126]/30 hover:border-[#CE1126] transition-all">
-            <X className="w-8 h-8 sm:w-10 sm:h-10 text-[#CE1126]" strokeWidth={3} />
-          </motion.button>
+          <ActionButton label="Passar" onClick={() => handleButtonSwipe("left")} size="lg" tone="#E0243B">
+            <X className="w-8 h-8" strokeWidth={3} />
+          </ActionButton>
 
-          <motion.button whileHover={{ scale: 1.15 }} whileTap={{ scale: 0.95 }}
-            onClick={() => handleButtonSwipe("right")}
-            title="Curtir"
-            aria-label="Curtir"
-            className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-br from-secondary via-[#FFD700] to-[#FFA500] shadow-2xl shadow-secondary/50 flex items-center justify-center">
-            <div className="absolute inset-0 bg-secondary rounded-full blur-xl opacity-50 animate-pulse"></div>
-            <Heart className="relative w-10 h-10 sm:w-12 sm:h-12 text-black fill-black drop-shadow-lg" strokeWidth={2.5} />
-          </motion.button>
-
-          <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }}
+          <ActionButton
+            label={superLikesLeft > 0 ? `Super Like (${superLikesLeft} hoje)` : "Já usaste o Super Like de hoje"}
             onClick={() => {
               if (superLikesLeft > 0) {
                 setSuperLikesLeft((n) => { saveSuperLikes(n - 1); return n - 1; });
@@ -647,26 +661,17 @@ export function TelaDescoberta() {
               }
             }}
             disabled={superLikesLeft === 0}
-            title={superLikesLeft > 0 ? `Super Like (${superLikesLeft} restantes)` : "Sem Super Likes disponíveis"}
-            aria-label="Super Like"
-            className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-[#00C9FF] to-[#0080FF] shadow-2xl flex items-center justify-center border-4 border-blue-300/50 hover:border-blue-400 transition-all disabled:opacity-40 disabled:cursor-not-allowed">
-            <Star className="w-7 h-7 sm:w-9 sm:h-9 text-white fill-white" strokeWidth={2.5} />
-            <div className="absolute -top-2 -right-2 w-6 h-6 sm:w-7 sm:h-7 bg-gradient-to-br from-secondary to-[#FFD700] rounded-full border-2 border-white flex items-center justify-center">
-              <span className="text-xs font-black text-black">{superLikesLeft}</span>
-            </div>
-          </motion.button>
+            size="sm"
+            tone="#1C8CF0"
+          >
+            <Star className="w-5 h-5 fill-current" strokeWidth={2} />
+          </ActionButton>
 
-          <motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }}
-            onClick={() => { setBoostActive(true); setTimeout(() => setBoostActive(false), 1800000); }}
-            title={boostActive ? "Boost ativo — o teu perfil está em destaque!" : "Ativar Boost — destaca o teu perfil por 30 min"}
-            aria-label="Boost"
-            className={`w-12 h-12 sm:w-16 sm:h-16 rounded-full shadow-xl flex items-center justify-center border-4 transition-all ${boostActive ? "bg-gradient-to-br from-secondary to-[#FFD700] border-secondary/50" : "bg-white border-purple-300 hover:border-purple-500"}`}>
-            <Zap className={`w-5 h-5 sm:w-7 sm:h-7 ${boostActive ? "text-black fill-black" : "text-purple-600 fill-purple-600"}`} strokeWidth={2.5} />
-          </motion.button>
-          </div>
+          <ActionButton label="Gostar" onClick={() => handleButtonSwipe("right")} size="lg" tone="#14A86B">
+            <Heart className="w-8 h-8 fill-current" strokeWidth={2} />
+          </ActionButton>
         </div>
       </div>
-
       <BottomNav active="descobrir" />
 
       <MatchModal
@@ -690,16 +695,15 @@ export function TelaDescoberta() {
         matchedProfile={{ name: matchedProfile?.name || "", photo: resolveMediaUrl(matchedProfile?.photos[0] || "") }}
         userPhoto={resolveMediaUrl(currentUser?.photos[0] || "")}
       />
-      <FiltersModal
-    isOpen={showFilters}
-    onClose={() => setShowFilters(false)}
-    onApply={(f, coords) => {
-      setFilters(f);
-      if (coords) setGpsCoords(coords);
-      loadProfiles(f, coords);
-    }}
-    initial={filters}
-  />
+      <FiltersModal isOpen={showFilters} onClose={() => setShowFilters(false)} onApply={applyFilters} initial={filters} />
+      <ProfileModal
+        profile={viewProfile}
+        onClose={() => setViewProfile(null)}
+        onLike={() => { setViewProfile(null); handleButtonSwipe("right"); }}
+        onPass={() => { setViewProfile(null); handleButtonSwipe("left"); }}
+        likeLabel="Gostar"
+        onBlocked={() => { setViewProfile(null); setCurrentIndex((i) => i + 1); }}
+      />
     </div>
   );
 }
