@@ -14,6 +14,12 @@ const HTTP_BASE = BASE_URL.startsWith("http") ? BASE_URL.replace(/\/api\/?$/, ""
 
 export function resolveMediaUrl(url: string): string {
   if (!url) return url;
+  // Media saved with an http:// URL (server behind a proxy) is blocked on an https page,
+  // especially on iPhone. Upgrade it, except for local development hosts.
+  if (url.startsWith("http://") && typeof window !== "undefined" && window.location.protocol === "https:"
+      && !/^http:\/\/(localhost|127\.0\.0\.1)/.test(url)) {
+    return "https://" + url.slice("http://".length);
+  }
   if (url.startsWith("http")) return url;
   if (HTTP_BASE && url.startsWith("/static/")) return `${HTTP_BASE}${url}`;
   return url;

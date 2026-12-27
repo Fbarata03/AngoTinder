@@ -35,24 +35,35 @@ export async function compressImage(
       ctx.fillRect(0, 0, width, height);
       ctx.drawImage(img, 0, 0, width, height);
 
-      // Tenta qualidades decrescentes até caber em targetKB
+      // Tenta qualidades decrescentes até caber em targetKB.
+      // Safari não codifica WebP em canvas (devolve PNG, maior que o original):
+      // se o blob não vier no formato pedido, passa a JPEG.
       const qualities = [0.88, 0.80, 0.72, 0.64, 0.55, 0.45];
       let idx = 0;
+      let mime = "image/webp";
 
       const attempt = () => {
         const q = qualities[idx];
         canvas.toBlob(
           (blob) => {
             if (!blob) { resolve(file); return; }
+            if (blob.type !== mime && mime === "image/webp") {
+              mime = "image/jpeg";
+              attempt();
+              return;
+            }
             if (blob.size <= targetKB * 1024 || idx >= qualities.length - 1) {
-              const outName = file.name.replace(/\.[^.]+$/, "") + ".webp";
-              resolve(new File([blob], outName, { type: "image/webp" }));
+              // Nunca devolver algo maior do que o original.
+              if (blob.size >= file.size) { resolve(file); return; }
+              const ext = mime === "image/webp" ? ".webp" : ".jpg";
+              const outName = file.name.replace(/\.[^.]+$/, "") + ext;
+              resolve(new File([blob], outName, { type: mime }));
             } else {
               idx++;
               attempt();
             }
           },
-          "image/webp",
+          mime,
           q,
         );
       };

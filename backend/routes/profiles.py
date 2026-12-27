@@ -528,10 +528,10 @@ async def upload_photo(
     user_id: str = Depends(get_current_user_id),
     db: asyncpg.Connection = Depends(get_db),
 ):
-    # Limit file size to 10MB
+    # Raw photos from 48 MP phone cameras exceed 10 MB; they are compressed to ~130 KB below.
     contents = await file.read()
-    if len(contents) > 10 * 1024 * 1024:
-        raise HTTPException(status_code=400, detail="Foto demasiado grande. Máximo 10MB.")
+    if len(contents) > 25 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Foto demasiado grande. Máximo 25 MB.")
 
     # Limit to 6 photos per user
     row_check = await db.fetchrow("SELECT photos FROM users WHERE id = $1", user_id)
@@ -541,6 +541,9 @@ async def upload_photo(
 
     # Comprimir SEMPRE antes de guardar (WebP ≤ 130 KB, máx 600×800)
     compressed = _compress_webp(contents)
+    if compressed is contents:
+        # Pillow could not decode it (corrupt file or unsupported format): never store it as .webp.
+        raise HTTPException(status_code=400, detail="Formato de imagem não suportado. Envia em JPG ou PNG.")
 
     photo_url = None
     if CLOUDINARY_ENABLED:

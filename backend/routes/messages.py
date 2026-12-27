@@ -149,7 +149,7 @@ async def upload_chat_media(
         raise HTTPException(status_code=400, detail="Tipo inválido")
 
     size_limits = {
-        "image": 10 * 1024 * 1024,
+        "image": 25 * 1024 * 1024,  # compressed to ~350 KB before storing
         "audio": 20 * 1024 * 1024,
         "video": 50 * 1024 * 1024,
         "doc":   20 * 1024 * 1024,
@@ -160,10 +160,12 @@ async def upload_chat_media(
 
     ext = (file.filename.split(".")[-1] if file.filename else "").lower()
     valid_exts = {
-        "image": {"jpg", "jpeg", "png", "webp", "gif"},
-        "audio": {"webm", "ogg", "mp3", "m4a", "mp4"},
-        "video": {"mp4", "webm", "mov", "m4v", "3gp"},
-        "doc":   {"pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "zip"},
+        "image": {"jpg", "jpeg", "png", "webp", "gif", "heic", "heif", "bmp", "tif", "tiff", "avif"},
+        "audio": {"webm", "ogg", "opus", "mp3", "m4a", "mp4", "aac", "wav", "amr", "3gp"},
+        "video": {"mp4", "webm", "mov", "m4v", "3gp", "mkv"},
+        # Office/ODF/text/archives only — nothing a browser would execute (no html/svg/js).
+        "doc":   {"pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp",
+                  "rtf", "txt", "csv", "epub", "zip", "rar", "7z"},
     }
     default_exts = {"image": "jpg", "audio": "webm", "video": "mp4", "doc": "bin"}
     if ext not in valid_exts.get(type, set()):
@@ -172,8 +174,12 @@ async def upload_chat_media(
     # Phone photos arrive at 3–10 MB; WebP ≤ ~350 KB keeps 1,000 people sharing photos affordable.
     # GIFs are left alone so animations survive.
     if type == "image" and ext != "gif":
-        contents = compress_webp(contents, max_w=1600, max_h=1600, max_kb=350)
-        ext = "webp"
+        compressed = compress_webp(contents, max_w=1600, max_h=1600, max_kb=350)
+        if compressed is not contents:  # decoded and re-encoded (incl. HEIC → WebP)
+            contents, ext = compressed, "webp"
+        elif ext in ("heic", "heif", "tif", "tiff", "bmp"):
+            # Could not decode and browsers can't show these formats: refuse clearly.
+            raise HTTPException(status_code=400, detail="Formato de imagem não suportado. Envia em JPG ou PNG.")
 
     tokens = {"image": "img:", "audio": "aud:", "video": "vid:", "doc": "doc:"}
     token = tokens[type]

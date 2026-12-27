@@ -9,6 +9,13 @@ try:
 except ImportError:  # pragma: no cover - Pillow is in requirements.txt
     _PIL_AVAILABLE = False
 
+try:
+    # iPhone photos are HEIC/HEIF; without this opener Pillow cannot decode them.
+    from pillow_heif import register_heif_opener
+    register_heif_opener()
+except ImportError:  # pragma: no cover - pillow-heif is in requirements.txt
+    pass
+
 
 def compress_webp(raw: bytes, max_w: int = 600, max_h: int = 800, max_kb: int = 130) -> bytes:
     """Resize to fit max_w×max_h and encode as WebP, stepping quality down until ≤ max_kb.

@@ -1,8 +1,10 @@
 import os
+import mimetypes
 import asyncio
 import json
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 import uvicorn
@@ -37,6 +39,19 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="AngoTinder API", version="1.0.0", lifespan=lifespan)
 
+
+@app.middleware("http")
+async def json_500_inside_cors(request: Request, call_next):
+    """Turn unhandled errors into a JSON 500 *inside* the CORS middleware (registered after
+    this, so it wraps it). Otherwise the 500 has no CORS headers and browsers report a
+    bare network error ("Load failed" on Safari) instead of the server's message."""
+    try:
+        return await call_next(request)
+    except Exception as exc:  # noqa: BLE001
+        print(f"[error] {request.method} {request.url.path}: {exc!r}")
+        return JSONResponse(status_code=500, content={"detail": "Erro no servidor. Tenta outra vez daqui a pouco."})
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=config.ALLOWED_ORIGINS,
@@ -57,6 +72,12 @@ app.include_router(friends.router, prefix="/api/friends", tags=["friends"])
 app.include_router(support.router, prefix="/api/support", tags=["support"])
 
 # Serve local photo uploads (fallback when Cloudinary is not configured)
+# Slim containers lack /etc/mime.types: without these, WebP photos and AAC/AMR voice
+# notes are served with the wrong Content-Type and Safari/iPhone refuses to show or play them.
+for _ext, _type in ((".webp", "image/webp"), (".heic", "image/heic"), (".avif", "image/avif"),
+                    (".m4a", "audio/mp4"), (".aac", "audio/aac"), (".opus", "audio/ogg"),
+                    (".amr", "audio/amr"), (".weba", "audio/webm")):
+    mimetypes.add_type(_type, _ext)
 _static_dir = static_root()
 os.makedirs(_static_dir, exist_ok=True)
 app.mount("/static", StaticFiles(directory=_static_dir), name="static")

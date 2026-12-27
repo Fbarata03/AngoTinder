@@ -11,6 +11,7 @@ import { Input } from "./ui/input";
 import { useNavigate, useLocation } from "react-router";
 import { AfricanPattern } from "./AfricanPatterns";
 import { ScreenHeader } from "./ScreenHeader";
+import { compressImage } from "../utils/compressImage";
 import { IncomingCallScreen } from "./IncomingCallScreen";
 import { playRingback, playHangupTone } from "../callTones";
 import { openChat, peekAutoAnswer, clearAutoAnswer } from "../callSession";
@@ -1086,7 +1087,7 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
   const formatDuration = (s: number) =>
     `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
-  const MAX = { image: 10, video: 50, audio: 15, doc: 25 };
+  const MAX = { image: 25, video: 50, audio: 15, doc: 25 };
 
   const startLongPress = (msg: Message) => (e: React.PointerEvent) => {
     if (e.pointerType === "touch") return;
@@ -1187,7 +1188,7 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
       await sendViaWsOrApi(text);
     } catch (err: any) {
       setNewMessage(text);
-      showSendError(err?.message?.includes("fetch") ? "Sem ligação. A tentar novamente..." : `Erro ao enviar: ${err?.message || "tenta de novo"}`);
+      showSendError(uploadErrorText(err));
     }
     setTimeout(() => {
       bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -1197,24 +1198,26 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
   };
 
   const handleUploadImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > MAX.image * 1024 * 1024) {
-      showSendError(`Imagem demasiado grande. Máximo ${MAX.image} MB.`);
-      e.currentTarget.value = "";
-      return;
-    }
+    const input = e.currentTarget; // React clears currentTarget after the first await
+    const picked = input.files?.[0];
+    if (!picked) return;
     setUploading(true);
     try {
+      // Shrink on the phone first: a 4 MB photo becomes ~400 KB, much faster on mobile data.
+      const file = picked.type === "image/gif" ? picked : await compressImage(picked, 1600, 1600, 400);
+      if (file.size > MAX.image * 1024 * 1024) {
+        showSendError(`Imagem demasiado grande. Máximo ${MAX.image} MB.`);
+        return;
+      }
       const res = await messagesApi.uploadMedia(file, "image", 24);
       setNewMessage("");
       await sendViaWsOrApi(res.text);
       setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
     } catch (err: any) {
-      showSendError(err?.message?.includes("fetch") ? "Sem ligação. A tentar novamente..." : `Erro ao enviar: ${err?.message || "tenta de novo"}`);
+      showSendError(uploadErrorText(err));
     } finally {
       setUploading(false);
-      e.currentTarget.value = "";
+      input.value = "";
     }
   };
 
@@ -1223,7 +1226,7 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
     if (!file) return;
     if (file.size > MAX.video * 1024 * 1024) {
       showSendError(`Vídeo demasiado grande. Máximo ${MAX.video} MB.`);
-      e.currentTarget.value = "";
+      e.target.value = "";
       return;
     }
     setUploading(true);
@@ -1232,10 +1235,10 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
       await sendViaWsOrApi(res.text);
       setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
     } catch (err: any) {
-      showSendError(err?.message?.includes("fetch") ? "Sem ligação. A tentar novamente..." : `Erro ao enviar: ${err?.message || "tenta de novo"}`);
+      showSendError(uploadErrorText(err));
     } finally {
       setUploading(false);
-      e.currentTarget.value = "";
+      e.target.value = "";
     }
   };
 
@@ -1244,7 +1247,7 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
     if (!file) return;
     if (file.size > MAX.doc * 1024 * 1024) {
       showSendError(`Documento demasiado grande. Máximo ${MAX.doc} MB.`);
-      e.currentTarget.value = "";
+      e.target.value = "";
       return;
     }
     setUploading(true);
@@ -1253,10 +1256,10 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
       await sendViaWsOrApi(res.text);
       setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
     } catch (err: any) {
-      showSendError(err?.message?.includes("fetch") ? "Sem ligação. A tentar novamente..." : `Erro ao enviar: ${err?.message || "tenta de novo"}`);
+      showSendError(uploadErrorText(err));
     } finally {
       setUploading(false);
-      e.currentTarget.value = "";
+      e.target.value = "";
     }
   };
 
@@ -1268,7 +1271,7 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
     const maxMB = isVideo ? MAX.video : MAX.image;
     if (file.size > maxMB * 1024 * 1024) {
       showSendError(`${isVideo ? "Vídeo" : "Imagem"} demasiado grande. Máximo ${maxMB} MB.`);
-      e.currentTarget.value = "";
+      e.target.value = "";
       return;
     }
     setUploading(true);
@@ -1277,10 +1280,10 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
       await sendViaWsOrApi(res.text);
       setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
     } catch (err: any) {
-      showSendError(err?.message?.includes("fetch") ? "Sem ligação. A tentar novamente..." : `Erro ao enviar: ${err?.message || "tenta de novo"}`);
+      showSendError(uploadErrorText(err));
     } finally {
       setUploading(false);
-      e.currentTarget.value = "";
+      e.target.value = "";
     }
   };
 
@@ -1289,7 +1292,7 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
     if (!file) return;
     if (file.size > MAX.audio * 1024 * 1024) {
       showSendError(`Áudio demasiado grande. Máximo ${MAX.audio} MB.`);
-      e.currentTarget.value = "";
+      e.target.value = "";
       return;
     }
     setUploading(true);
@@ -1298,10 +1301,10 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
       await sendViaWsOrApi(res.text);
       setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
     } catch (err: any) {
-      showSendError(err?.message?.includes("fetch") ? "Sem ligação. A tentar novamente..." : `Erro ao enviar: ${err?.message || "tenta de novo"}`);
+      showSendError(uploadErrorText(err));
     } finally {
       setUploading(false);
-      e.currentTarget.value = "";
+      e.target.value = "";
     }
   };
 
@@ -1339,9 +1342,11 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
           return;
         }
         if (chunksRef.current.length === 0) { stream.getTracks().forEach((t) => t.stop()); return; }
-        const blob = new Blob(chunksRef.current, { type: mimeType });
-        const ext = mimeType.includes("webm") ? "webm" : "mp4";
-        const file = new File([blob], `voice.${ext}`, { type: mimeType });
+        // Use what the recorder actually produced (Safari/iPhone records AAC in MP4, not WebM).
+        const actualType = (rec.mimeType || mimeType || chunksRef.current[0]?.type || "audio/mp4").split(";")[0];
+        const ext = actualType.includes("webm") ? "webm" : actualType.includes("ogg") ? "ogg" : actualType.includes("aac") ? "aac" : "m4a";
+        const blob = new Blob(chunksRef.current, { type: actualType });
+        const file = new File([blob], `voice.${ext}`, { type: actualType });
         if (file.size > MAX.audio * 1024 * 1024) {
           showSendError(`Áudio demasiado grande. Máximo ${MAX.audio} MB.`);
           stream.getTracks().forEach((t) => t.stop());
@@ -1353,7 +1358,7 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
           await sendViaWsOrApi(res.text);
           setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
         } catch (err: any) {
-          showSendError(err?.message?.includes("fetch") ? "Sem ligação. A tentar novamente..." : `Erro ao enviar: ${err?.message || "tenta de novo"}`);
+          showSendError(uploadErrorText(err));
         } finally {
           setUploading(false);
           stream.getTracks().forEach((t) => t.stop());
@@ -1361,10 +1366,15 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
       };
       rec.start();
       recordingStartingRef.current = false;
-    } catch {
+    } catch (err) {
       setIsRecording(false);
       recordingStartingRef.current = false;
-      showSendError("Permita acesso ao microfone para gravar áudio.");
+      const name = err instanceof Error ? err.name : "";
+      showSendError(
+        name === "NotAllowedError" ? "Permite o acesso ao microfone nas definições do browser para gravar áudio."
+        : name === "NotFoundError" ? "Não foi encontrado nenhum microfone."
+        : "Não foi possível começar a gravar. Tenta outra vez."
+      );
     }
   };
 
@@ -1778,7 +1788,7 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
           >
             <Paperclip className="w-5 h-5" />
           </label>
-          <input id="chatDocInputDirect" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip" onChange={handleUploadDoc} className="hidden" />
+          <input id="chatDocInputDirect" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.rtf,.txt,.csv,.epub,.zip,.rar,.7z" onChange={handleUploadDoc} className="hidden" />
 
           {/* Text input */}
           <Input
@@ -2275,6 +2285,20 @@ function NavBtn({ icon, label, onClick, active }: { icon: React.ReactNode; label
       <span className="text-xs font-bold">{label}</span>
     </button>
   );
+}
+
+/** Upload error text users can act on. Safari reports network failures as "Load failed". */
+function uploadErrorText(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err ?? "");
+  if (/load failed|failed to fetch|networkerror|network request failed/i.test(msg)) {
+    return "Não foi possível enviar. Verifica a ligação à internet e tenta outra vez.";
+  }
+  if (msg.startsWith("TIMEOUT")) return "O envio demorou demasiado. Tenta outra vez.";
+  try {
+    const detail = JSON.parse(msg).detail;
+    if (typeof detail === "string") return detail;
+  } catch { /* not JSON */ }
+  return "Não foi possível enviar o ficheiro. Tenta outra vez.";
 }
 
 function useMediaQuery(query: string): boolean {
