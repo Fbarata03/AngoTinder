@@ -7,15 +7,17 @@ interface BottomNavProps {
   active: ActivePage;
   chatBadge?: string;
   className?: string;
+  /** Render in the flow (e.g. at the bottom of the desktop chat sidebar) instead of fixed to the viewport. */
+  inline?: boolean;
 }
 
-export function BottomNav({ active, chatBadge, className = "" }: BottomNavProps) {
+export function BottomNav({ active, chatBadge, className = "", inline = false }: BottomNavProps) {
   const navigate = useNavigate();
 
   return (
     <nav
       aria-label="Navegação principal"
-      className={`fixed bottom-0 left-0 right-0 bg-background/95 backdrop-blur-md border-t border-border z-30 safe-bottom ${className}`}
+      className={`${inline ? "relative" : "fixed bottom-0 left-0 right-0 z-30"} bg-background/95 backdrop-blur-md border-t border-border safe-bottom ${className}`}
     >
       <div className="max-w-md mx-auto px-2 h-[60px] flex items-stretch justify-around">
         <NavBtn

@@ -324,6 +324,9 @@ export const messagesApi = {
     return request<Message[]>(`/messages/${matchId}?${q}`);
   },
 
+  /** Call signal sent from outside the chat room (e.g. declining from the global ringing screen). */
+  callSignal: (matchId: string, type: "call-reject" | "call-busy") =>
+    request<{ success: boolean }>(`/messages/${matchId}/call-signal`, { method: "POST", body: JSON.stringify({ type }) }),
   sendMessage: (matchId: string, text: string) =>
     request<Message>(`/messages/${matchId}`, {
       method: "POST",

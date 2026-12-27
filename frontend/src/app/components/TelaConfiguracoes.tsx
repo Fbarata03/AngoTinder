@@ -2,7 +2,6 @@ import { useState, useEffect } from "react";
 import { Settings, User, Bell, Shield, HelpCircle, LogOut, ChevronRight, Heart, MessageCircle, Eye, EyeOff, MapPin, Mail, Lock, X, Check, ExternalLink, Moon, Sun, Trash2, AlertTriangle, ShieldCheck } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
-import { Switch } from "./ui/switch";
 import { useNavigate } from "react-router";
 import { ScreenHeader, HeaderIconButton } from "./ScreenHeader";
 import { AfricanPattern } from "./AfricanPatterns";
@@ -12,25 +11,12 @@ import { useApp } from "../context";
 import { authApi, supportApi } from "../api";
 import { HelpSheet } from "./HelpSheet";
 
-const SETTINGS_KEY = "angotinder_settings";
-function loadSettings() {
-  try {
-    return JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
-  } catch {
-    return {};
-  }
-}
 
 export function TelaConfiguracoes() {
   const navigate = useNavigate();
   const { logout, currentUser, isLoggedIn } = useApp();
 
-  const saved = loadSettings();
-  const [settings, setSettings] = useState({
-    notifications: { newMatches: true, messages: true, likes: true, ...saved.notifications },
-    privacy: { showDistance: true, showOnline: true, incognito: false, showOnlyVerified: false, ...saved.privacy },
-    discovery: { showMe: true, globalMode: false, ...saved.discovery },
-  });
+
 
   const [showChangePw, setShowChangePw] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
@@ -69,11 +55,7 @@ export function TelaConfiguracoes() {
     if (!isLoggedIn) navigate("/");
   }, [isLoggedIn]);
 
-  // Persist settings to localStorage whenever they change
-  const updateSettings = (next: typeof settings) => {
-    setSettings(next);
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
-  };
+
 
   const handleChangePw = async () => {
     setPwError("");
@@ -105,31 +87,31 @@ export function TelaConfiguracoes() {
     </section>
   );
 
-  const SwitchItem = ({ icon: Icon, label, description, value, onChange }: {
-    icon: React.ElementType; label: string; description?: string; value: boolean; onChange: (v: boolean) => void;
-  }) => (
-    <div className="flex items-center gap-4 px-4 py-3.5 border-b border-border last:border-0 hover:bg-muted/60 transition-colors">
-      <Icon className="w-5 h-5 text-foreground/70 flex-shrink-0" aria-hidden="true" />
-      <div className="flex-1 min-w-0">
-        <p className="font-medium text-[15px]">{label}</p>
-        {description && <p className="text-[13px] text-muted-foreground font-normal">{description}</p>}
-      </div>
-      <Switch checked={value} onCheckedChange={onChange} />
-    </div>
-  );
+
 
   const NavItem = ({ icon: Icon, label, description, onClick }: {
     icon: React.ElementType; label: string; description?: string; onClick?: () => void;
-  }) => (
-    <button onClick={onClick} className="w-full flex items-center gap-4 px-4 py-3.5 border-b border-border last:border-0 hover:bg-muted/60 transition-colors text-left">
-      <Icon className="w-5 h-5 text-foreground/70 flex-shrink-0" aria-hidden="true" />
-      <div className="flex-1 min-w-0">
-        <p className="font-medium text-[15px]">{label}</p>
-        {description && <p className="text-[13px] text-muted-foreground font-normal truncate">{description}</p>}
-      </div>
-      <ChevronRight className="w-5 h-5 text-muted-foreground flex-shrink-0" />
-    </button>
-  );
+  }) => {
+    const body = (
+      <>
+        <Icon className="w-5 h-5 text-foreground/70 flex-shrink-0" aria-hidden="true" />
+        <div className="flex-1 min-w-0">
+          <p className="font-medium text-[15px]">{label}</p>
+          {description && <p className="text-[13px] text-muted-foreground font-normal truncate">{description}</p>}
+        </div>
+      </>
+    );
+    // Rows without an action are plain information: no chevron, no hover affordance.
+    if (!onClick) {
+      return <div className="w-full flex items-center gap-4 px-4 py-3.5 border-b border-border last:border-0 text-left">{body}</div>;
+    }
+    return (
+      <button onClick={onClick} className="w-full flex items-center gap-4 px-4 py-3.5 border-b border-border last:border-0 hover:bg-muted/60 transition-colors text-left">
+        {body}
+        <ChevronRight className="w-5 h-5 text-muted-foreground flex-shrink-0" />
+      </button>
+    );
+  };
 
   return (
     <div className="min-h-[100dvh] h-[100dvh] overflow-y-auto bg-background relative">
@@ -149,7 +131,6 @@ export function TelaConfiguracoes() {
             icon={Mail}
             label="Email"
             description={currentUser?.email || "—"}
-            onClick={() => {}}
           />
           <NavItem
             icon={Lock}
@@ -244,39 +225,6 @@ export function TelaConfiguracoes() {
             </motion.div>
           )}
         </AnimatePresence>
-
-        <Section icon={Bell} title="Notificações">
-          <SwitchItem icon={Heart} label="Novos Matches" description="Receber notificações de novos matches"
-            value={settings.notifications.newMatches}
-            onChange={(v) => updateSettings({ ...settings, notifications: { ...settings.notifications, newMatches: v } })} />
-          <SwitchItem icon={MessageCircle} label="Mensagens" description="Receber notificações de novas mensagens"
-            value={settings.notifications.messages}
-            onChange={(v) => updateSettings({ ...settings, notifications: { ...settings.notifications, messages: v } })} />
-          <SwitchItem icon={Heart} label="Likes" description="Avisar quando alguém gostar de ti"
-            value={settings.notifications.likes}
-            onChange={(v) => updateSettings({ ...settings, notifications: { ...settings.notifications, likes: v } })} />
-        </Section>
-
-        <Section icon={Shield} title="Privacidade">
-          <SwitchItem icon={MapPin} label="Mostrar distância" description="Mostrar a distância no teu perfil"
-            value={settings.privacy.showDistance}
-            onChange={(v) => updateSettings({ ...settings, privacy: { ...settings.privacy, showDistance: v } })} />
-          <SwitchItem icon={Eye} label="Mostrar quando estou online" description="Os outros veem quando estás online"
-            value={settings.privacy.showOnline}
-            onChange={(v) => updateSettings({ ...settings, privacy: { ...settings.privacy, showOnline: v } })} />
-          <SwitchItem icon={EyeOff} label="Modo incógnito" description="Só quem tu gostares vê o teu perfil"
-            value={settings.privacy.incognito}
-            onChange={(v) => updateSettings({ ...settings, privacy: { ...settings.privacy, incognito: v } })} />
-        </Section>
-
-        <Section icon={Heart} title="Descoberta">
-          <SwitchItem icon={Eye} label="Mostrar-me no AngoTinder" description="Desliga para pausar a tua conta"
-            value={settings.discovery.showMe}
-            onChange={(v) => updateSettings({ ...settings, discovery: { ...settings.discovery, showMe: v } })} />
-          <SwitchItem icon={MapPin} label="Modo global" description="Vê pessoas de qualquer província"
-            value={settings.discovery.globalMode}
-            onChange={(v) => updateSettings({ ...settings, discovery: { ...settings.discovery, globalMode: v } })} />
-        </Section>
 
         {currentUser?.is_admin && (
           <Section icon={ShieldCheck} title="Administração">

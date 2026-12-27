@@ -3,8 +3,10 @@ import json
 import math
 import os
 import uuid
+
+from media import compress_webp, dir_size_bytes, note_written, photos_dir
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from typing import Optional
 import asyncpg
 import cloudinary
@@ -20,21 +22,7 @@ except ImportError:
 
 
 def _compress_webp(raw: bytes, max_w: int = 600, max_h: int = 800, max_kb: int = 130) -> bytes:
-    """Redimensiona para máx 600×800 e converte para WebP ≤ max_kb KB.
-    Fallback silencioso: retorna os bytes originais se Pillow não estiver disponível."""
-    if not _PIL_AVAILABLE:
-        return raw
-    try:
-        img = _PILImage.open(io.BytesIO(raw)).convert("RGB")
-        img.thumbnail((max_w, max_h), _PILImage.LANCZOS)
-        for quality in (82, 72, 62, 52):
-            buf = io.BytesIO()
-            img.save(buf, "WEBP", quality=quality, method=4)
-            if buf.tell() <= max_kb * 1024:
-                return buf.getvalue()
-        return buf.getvalue()  # aceita o menor resultado mesmo acima do limite
-    except Exception:
-        return raw
+    return compress_webp(raw, max_w, max_h, max_kb)
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -56,13 +44,14 @@ if CLOUDINARY_ENABLED:
         api_secret=os.getenv("CLOUDINARY_API_SECRET"),
     )
 
-LOCAL_PHOTOS_MAX_MB = int(os.getenv("LOCAL_PHOTOS_MAX_MB", "350") or "350")
+# ~130 KB per photo → 1 GB holds ~8,000 photos (1,000 people × 6 photos, with headroom).
+LOCAL_PHOTOS_MAX_MB = int(os.getenv("LOCAL_PHOTOS_MAX_MB", "1024") or "1024")
 LEFT_SWIPE_COOLDOWN_DAYS = int(os.getenv("LEFT_SWIPE_COOLDOWN_DAYS", "7") or "7")
 SWIPE_RECYCLE_DAYS = int(os.getenv("SWIPE_RECYCLE_DAYS", "0") or "0")
 
 
 def get_local_photos_dir() -> str:
-    return os.path.join(os.path.dirname(__file__), "..", "static", "photos")
+    return photos_dir()
 
 
 def is_local_photo_url(photo_url: str) -> bool:
@@ -116,6 +105,28 @@ class ProfileUpdate(BaseModel):
     latitude: Optional[float] = None
     longitude: Optional[float] = None
     incognito_mode: Optional[int] = None
+
+    @field_validator("gender")
+    @classmethod
+    def validate_gender(cls, v):
+        if v is not None and v not in ("male", "female", "other"):
+            raise ValueError("Género inválido")
+        return v
+
+    @field_validator("looking_for")
+    @classmethod
+    def validate_looking_for(cls, v):
+        if v is not None and v not in ("women", "men", "all"):
+            raise ValueError("Preferência inválida")
+        return v
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, v):
+        # An empty name broke avatar placeholders across the app.
+        if v is not None and not v.strip():
+            raise ValueError("O nome não pode ficar vazio")
+        return v.strip() if v is not None else v
 
 
 def parse_user(row) -> dict:
@@ -280,6 +291,17 @@ async def discover(
         *base_params,
     )
 
+    def _fallback_filters(params: list) -> str:
+        """The cooldown fallback may relax swipe history, never the user's own filters or blocks."""
+        conds = [f"u.age >= ${_p(params, min_age)}", f"u.age <= ${_p(params, max_age)}"]
+        if target_gender:
+            conds.append(f"u.gender = ${_p(params, target_gender)}")
+        if verified_only:
+            conds.append("u.is_verified = 1")
+        if blocked_ids:
+            conds.append("u.id NOT IN (" + ", ".join(f"${_p(params, bid)}" for bid in blocked_ids) + ")")
+        return "".join(f" AND {c}" for c in conds)
+
     # Fallback: ignore cooldown
     if not rows and not liked_rows:
         if not online_only:
@@ -297,6 +319,7 @@ async def discover(
                        SELECT CASE WHEN user1_id = ${_p(fb_params, user_id)} THEN user2_id ELSE user1_id END
                        FROM matches WHERE user1_id = ${_p(fb_params, user_id)} OR user2_id = ${_p(fb_params, user_id)}
                    )
+                   {_fallback_filters(fb_params)}
                    ORDER BY RANDOM() LIMIT 50""",
                 *fb_params,
             )
@@ -519,28 +542,34 @@ async def upload_photo(
     # Comprimir SEMPRE antes de guardar (WebP ≤ 130 KB, máx 600×800)
     compressed = _compress_webp(contents)
 
+    photo_url = None
     if CLOUDINARY_ENABLED:
-        result = cloudinary.uploader.upload(
-            compressed,
-            folder="angotinder",
-            resource_type="image",
-            format="webp",
-            transformation=[{"width": 600, "height": 800, "crop": "fill", "gravity": "face", "quality": "auto:good"}],
-        )
-        photo_url = result["secure_url"]
-    else:
+        try:
+            result = cloudinary.uploader.upload(
+                compressed,
+                folder="angotinder",
+                resource_type="image",
+                format="webp",
+                transformation=[{"width": 600, "height": 800, "crop": "fill", "gravity": "face", "quality": "auto:good"}],
+            )
+            photo_url = result["secure_url"]
+        except Exception as exc:
+            # e.g. "Invalid api_key": keep accepting photos on local disk instead of failing.
+            print(f"[photos] Cloudinary falhou, a guardar em disco: {exc}")
+    if photo_url is None:
         upload_dir = get_local_photos_dir()
         os.makedirs(upload_dir, exist_ok=True)
         max_bytes = max(0, LOCAL_PHOTOS_MAX_MB) * 1024 * 1024
-        if max_bytes and (local_photos_dir_size_bytes(upload_dir) + len(compressed)) > max_bytes:
+        if max_bytes and (dir_size_bytes(upload_dir) + len(compressed)) > max_bytes:
             raise HTTPException(
                 status_code=507,
-                detail="Armazenamento de fotos cheio no servidor. Ativa Cloudinary ou reduz LOCAL_PHOTOS_MAX_MB.",
+                detail="O espaço para fotos está cheio de momento. Tenta mais tarde.",
             )
         filename = f"{uuid.uuid4()}.webp"
         filepath = os.path.join(upload_dir, filename)
         with open(filepath, "wb") as f:
             f.write(compressed)
+        note_written(upload_dir, len(compressed))
         photo_url = f"/static/photos/{filename}"
 
     row = await db.fetchrow("SELECT photos FROM users WHERE id = $1", user_id)

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { nameIndex } from "../utils/initials";
 import { Search, MessageCircle, Users, Heart, UserCheck } from "lucide-react";
 import { useNavigate } from "react-router";
 import { matchesApi, Match, resolveMediaUrl } from "../api";
@@ -29,7 +30,7 @@ function formatLastMsg(text: string): string {
 
 function Avatar({ photo, name }: { photo?: string; name: string }) {
   const colors = ["#CE1126", "#2AABEE", "#D4A017", "#006400", "#8B0000", "#54C4F5"];
-  const bg = colors[(name.charCodeAt(0) || 0) % colors.length];
+  const bg = colors[nameIndex(name, colors.length)];
   const initials = name.split(" ").filter(Boolean).slice(0, 2).map((n) => n[0]).join("").toUpperCase();
   if (photo) {
     return <img src={resolveMediaUrl(photo)} alt={name} className="w-12 h-12 rounded-full object-cover" />;

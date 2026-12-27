@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { initialOf, nameIndex } from "../utils/initials";
 import { motion, AnimatePresence } from "motion/react";
 import { Heart, X, MapPin, Briefcase, GraduationCap, Home, Star, ChevronLeft, ChevronRight, Flag, ShieldOff, AlertTriangle, UserPlus, UserMinus, Users, BadgeCheck } from "lucide-react";
 import { resolveMediaUrl, User as UserType, safetyApi, socialApi } from "../api";
@@ -99,7 +100,7 @@ export function ProfileModal({
   if (!profile) return null;
 
   const colors = ["#CE1126", "#8B0000", "#D4A017", "#006400"];
-  const bg = colors[profile.name.charCodeAt(0) % colors.length];
+  const bg = colors[nameIndex(profile.name, colors.length)];
   const photos = profile.photos;
   const safeIdx = photos.length > 0 ? Math.min(photoIdx, photos.length - 1) : 0;
 
@@ -161,7 +162,7 @@ export function ProfileModal({
               />
             ) : (
               <div className="w-full h-full flex items-center justify-center text-6xl font-bold text-white" style={{ backgroundColor: bg }}>
-                {profile.name[0].toUpperCase()}
+                {initialOf(profile.name)}
               </div>
             )}
 

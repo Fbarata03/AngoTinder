@@ -41,3 +41,6 @@ Thumbs.db
 # Env files (keep examples, ignore real ones)
 .env
 .env.local
+
+# Uploaded media (photos/chat) — runtime data, never commit
+backend/static/

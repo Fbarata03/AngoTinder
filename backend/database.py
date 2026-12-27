@@ -62,7 +62,8 @@ def cleanup_chat_files_sync() -> int:
     Função síncrona para poder ser chamada de tasks assíncronas via loop.run_in_executor.
     Retorna o número de ficheiros apagados.
     """
-    static_chat_dir = os.path.join(os.path.dirname(__file__), "static", "chat")
+    from media import chat_dir
+    static_chat_dir = chat_dir()
     if not os.path.isdir(static_chat_dir):
         return 0
     deleted = 0
@@ -141,7 +142,8 @@ async def cleanup_old_data():
               AND photos IS NOT NULL
         """)
 
-        static_photos_dir = os.path.join(os.path.dirname(__file__), "static", "photos")
+        from media import photos_dir
+        static_photos_dir = photos_dir()
         referenced: set[str] = set()
         try:
             rows = await conn.fetch("SELECT photos FROM users")

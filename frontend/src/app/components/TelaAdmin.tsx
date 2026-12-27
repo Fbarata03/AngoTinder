@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { initialOf } from "../utils/initials";
 import {
   Users, Heart, MessageCircle, ShieldCheck, Trash2, CheckCircle, XCircle,
   LogOut, Search, TrendingUp, UserCheck, Activity, Zap, ArrowLeftRight,
@@ -663,7 +664,7 @@ export function TelaAdmin() {
                           <img src={resolvePhoto(user.photos[0])} alt={user.name} className="w-full h-full object-cover" />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-white/40 text-lg font-black bg-gradient-to-br from-[#CE1126]/40 to-black">
-                            {user.name[0]?.toUpperCase()}
+                            {initialOf(user.name)}
                           </div>
                         )}
                       </div>
@@ -746,7 +747,7 @@ export function TelaAdmin() {
                         {m.user1_photos?.[0] ? (
                           <img src={resolvePhoto(m.user1_photos[0])} alt={m.user1_name} className="w-full h-full object-cover" />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center text-white/40 font-black">{m.user1_name[0]}</div>
+                          <div className="w-full h-full flex items-center justify-center text-white/40 font-black">{initialOf(m.user1_name)}</div>
                         )}
                       </div>
                       <div className="flex-1 min-w-0">
@@ -764,7 +765,7 @@ export function TelaAdmin() {
                         {m.user2_photos?.[0] ? (
                           <img src={resolvePhoto(m.user2_photos[0])} alt={m.user2_name} className="w-full h-full object-cover" />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center text-white/40 font-black">{m.user2_name[0]}</div>
+                          <div className="w-full h-full flex items-center justify-center text-white/40 font-black">{initialOf(m.user2_name)}</div>
                         )}
                       </div>
                       <button
@@ -862,7 +863,7 @@ export function TelaAdmin() {
                         <img src={resolvePhoto(selectedUser.photos[0])} alt={selectedUser.name} className="w-full h-full object-cover" />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center text-3xl font-black text-white/40">
-                          {selectedUser.name[0]?.toUpperCase()}
+                          {initialOf(selectedUser.name)}
                         </div>
                       )}
                     </div>

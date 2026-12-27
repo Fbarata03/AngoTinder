@@ -27,6 +27,12 @@ export default defineConfig({
         secure: true,
         ws: true,
       },
+      // Locally stored photos/chat media are served by the backend under /static.
+      '/static': {
+        target: process.env.VITE_PROXY_TARGET || 'https://api.angotinder.me',
+        changeOrigin: true,
+        secure: true,
+      },
     },
   },
 })

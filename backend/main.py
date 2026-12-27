@@ -8,6 +8,7 @@ from fastapi.staticfiles import StaticFiles
 import uvicorn
 
 import config
+from media import static_root
 from database import init_db, cleanup_old_data, cleanup_chat_files, get_pool, PG_EVENTS_CHANNEL, INSTANCE_ID
 from routes import auth, profiles, matches, messages, admin, notifications, safety, social, friends, support
 from notif_manager import notif_manager
@@ -56,7 +57,7 @@ app.include_router(friends.router, prefix="/api/friends", tags=["friends"])
 app.include_router(support.router, prefix="/api/support", tags=["support"])
 
 # Serve local photo uploads (fallback when Cloudinary is not configured)
-_static_dir = os.path.join(os.path.dirname(__file__), "static")
+_static_dir = static_root()
 os.makedirs(_static_dir, exist_ok=True)
 app.mount("/static", StaticFiles(directory=_static_dir), name="static")
 

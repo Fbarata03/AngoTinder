@@ -7,6 +7,8 @@ from auth_utils import get_current_user_id, decode_token
 from notif_manager import notif_manager
 import os
 import uuid
+
+from media import compress_webp, dir_size_bytes, note_written, chat_dir
 import time
 import base64
 import hmac
@@ -25,7 +27,9 @@ if CLOUDINARY_ENABLED:
 router = APIRouter()
 
 # Signaling message types (not stored in DB — just forwarded)
-SIGNAL_TYPES = {"call-offer", "call-answer", "ice-candidate", "call-end", "call-reject", "call-busy", "typing", "typing-stop", "mark_read"}
+SIGNAL_TYPES = {"call-offer", "call-answer", "ice-candidate", "call-end", "call-reject", "call-busy", "call-ready", "typing", "typing-stop", "mark_read"}
+# Signals that must also reach the other user when they do NOT have this chat open.
+CALL_RING_SIGNALS = {"call-offer", "call-end", "call-reject"}
 TURN_URLS = [u.strip() for u in (os.getenv("TURN_URLS", "") or "").split(",") if u.strip()]
 TURN_SHARED_SECRET = os.getenv("TURN_SHARED_SECRET", "") or ""
 TURN_TTL_SECONDS = int(os.getenv("TURN_TTL_SECONDS", "3600") or "3600")
@@ -86,10 +90,12 @@ def serialize_msg(row) -> dict:
     return d
 
 
+# Chat media expires (24 h by default) and is cleaned hourly; this caps the disk in between.
+CHAT_MEDIA_MAX_MB = int(os.getenv("CHAT_MEDIA_MAX_MB", "3072") or "3072")
+
+
 def chat_media_dir() -> str:
-    base = os.path.join(os.path.dirname(__file__), "..", "static", "chat")
-    os.makedirs(base, exist_ok=True)
-    return base
+    return chat_dir()
 
 
 @router.post("/start/{target_user_id}")
@@ -163,25 +169,48 @@ async def upload_chat_media(
     if ext not in valid_exts.get(type, set()):
         ext = default_exts[type]
 
+    # Phone photos arrive at 3–10 MB; WebP ≤ ~350 KB keeps 1,000 people sharing photos affordable.
+    # GIFs are left alone so animations survive.
+    if type == "image" and ext != "gif":
+        contents = compress_webp(contents, max_w=1600, max_h=1600, max_kb=350)
+        ext = "webp"
+
     tokens = {"image": "img:", "audio": "aud:", "video": "vid:", "doc": "doc:"}
     token = tokens[type]
     original_filename = os.path.basename(file.filename) if file.filename else f"ficheiro.{ext}"
 
     if CLOUDINARY_ENABLED and type != "doc":
         resource_type = "image" if type == "image" else "video"
-        result = cloudinary.uploader.upload(
-            contents,
-            folder="angotinder/chat",
-            resource_type=resource_type,
-        )
-        url = result["secure_url"]
-        return {"url": url, "text": f"{token}{url}", "filename": original_filename}
+        try:
+            result = cloudinary.uploader.upload(
+                contents,
+                folder="angotinder/chat",
+                resource_type=resource_type,
+            )
+            url = result["secure_url"]
+            return {"url": url, "text": f"{token}{url}", "filename": original_filename}
+        except Exception as exc:
+            # e.g. "Invalid api_key": fall back to local disk rather than a 500.
+            print(f"[chat-media] Cloudinary falhou, a guardar em disco: {exc}")
+
+    media_dir = chat_media_dir()
+    max_bytes = max(0, CHAT_MEDIA_MAX_MB) * 1024 * 1024
+    if max_bytes and dir_size_bytes(media_dir) + len(contents) > max_bytes:
+        # Free expired files first, then re-measure before refusing.
+        try:
+            from database import cleanup_chat_files_sync
+            cleanup_chat_files_sync()
+        except Exception:
+            pass
+        if dir_size_bytes(media_dir, fresh=True) + len(contents) > max_bytes:
+            raise HTTPException(status_code=507, detail="O espaço para ficheiros está cheio de momento. Tenta daqui a pouco.")
 
     exp = int(time.time()) + max(1, ttl_hours) * 3600
     filename = f"{uuid.uuid4()}__exp{exp}.{ext}"
-    path = os.path.join(chat_media_dir(), filename)
+    path = os.path.join(media_dir, filename)
     with open(path, "wb") as f:
         f.write(contents)
+    note_written(media_dir, len(contents))
     url_path = f"/static/chat/{filename}"
     base = str(request.base_url).rstrip("/")
     url = f"{base}{url_path}"
@@ -297,6 +326,58 @@ async def delete_message(
     return {"success": True}
 
 
+async def _other_member(db, match_id: str, user_id: str) -> str | None:
+    return await db.fetchval(
+        "SELECT CASE WHEN user1_id=$1 THEN user2_id ELSE user1_id END FROM matches WHERE id=$2 AND (user1_id=$1 OR user2_id=$1)",
+        user_id, match_id,
+    )
+
+
+async def _ring_outside_chat(pool, match_id: str, user_id: str, msg_type: str, data: dict) -> None:
+    """Make calls ring on any screen: push incoming-call / cancel events through the
+    per-user notification socket, not only the per-chat room."""
+    try:
+        async with pool.acquire() as db:
+            other_id = await _other_member(db, match_id, user_id)
+            if not other_id:
+                return
+            if msg_type == "call-offer":
+                caller = await db.fetchrow("SELECT id, name, photos FROM users WHERE id=$1", user_id)
+                photos = _json.loads(caller["photos"]) if caller and caller["photos"] else []
+                await notif_manager.notify(other_id, {
+                    "type": "incoming_call",
+                    "match_id": match_id,
+                    "call_type": data.get("callType") or "audio",
+                    "caller": {"id": user_id, "name": caller["name"] if caller else "", "photos": photos},
+                })
+            else:
+                await notif_manager.notify(other_id, {"type": "call_cancelled", "match_id": match_id})
+    except Exception:
+        pass
+
+
+class CallSignalRequest(BaseModel):
+    type: str
+
+
+@router.post("/{match_id}/call-signal")
+async def call_signal_outside_chat(
+    match_id: str,
+    req: CallSignalRequest,
+    user_id: str = Depends(get_current_user_id),
+    db: asyncpg.Connection = Depends(get_db),
+):
+    """Lets the callee decline from the global incoming-call screen (they are not in the chat room)."""
+    if req.type not in ("call-reject", "call-busy"):
+        raise HTTPException(status_code=400, detail="Sinal inválido")
+    if not await _other_member(db, match_id, user_id):
+        raise HTTPException(status_code=403, detail="Sem acesso a esta conversa")
+    data = {"type": req.type, "from": user_id}
+    await manager.forward_to_others(match_id, user_id, data)
+    await publish_event({"kind": "room_signal", "match_id": match_id, "sender_id": user_id, "message": data})
+    return {"success": True}
+
+
 @router.websocket("/ws/{match_id}")
 async def websocket_chat(
     ws: WebSocket,
@@ -349,6 +430,8 @@ async def websocket_chat(
                 data["from"] = user_id
                 await manager.forward_to_others(match_id, user_id, data)
                 await publish_event({"kind": "room_signal", "match_id": match_id, "sender_id": user_id, "message": data})
+                if msg_type in CALL_RING_SIGNALS:
+                    await _ring_outside_chat(pool, match_id, user_id, msg_type, data)
                 continue
 
               # ── Reactions ──

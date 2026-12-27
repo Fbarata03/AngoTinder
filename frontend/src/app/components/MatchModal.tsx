@@ -1,4 +1,5 @@
 import { motion } from "motion/react";
+import { nameIndex } from "../utils/initials";
 import { Heart, MessageCircle, X } from "lucide-react";
 import { Button } from "./ui/button";
 
@@ -12,7 +13,7 @@ interface MatchModalProps {
 
 function Avatar({ photo, name }: { photo: string; name: string }) {
   const colors = ["#CE1126", "#8B0000", "#D4A017", "#006400"];
-  const bg = colors[name.charCodeAt(0) % colors.length];
+  const bg = colors[nameIndex(name, colors.length)];
   const initials = name
     .split(" ")
     .filter(Boolean)

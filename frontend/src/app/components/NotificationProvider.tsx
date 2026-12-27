@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState, useCallback } from "react";
+import { initialOf } from "../utils/initials";
 import { useNavigate } from "react-router";
 import { motion, AnimatePresence } from "motion/react";
 import { Heart, MessageCircle, X, Megaphone, UserPlus, UserCheck } from "lucide-react";
-import { createNotificationSocket, resolveMediaUrl, getToken } from "../api";
+import { createNotificationSocket, resolveMediaUrl, getToken, messagesApi } from "../api";
+import { IncomingCallScreen, IncomingCall } from "./IncomingCallScreen";
+import { openChat, requestAutoAnswer } from "../callSession";
 import { useApp } from "../context";
 
 interface MatchNotif {
@@ -40,6 +43,25 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
   const pingRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [matchNotifs, setMatchNotifs] = useState<MatchNotif[]>([]);
   const [broadcastNotif, setBroadcastNotif] = useState<BroadcastNotif | null>(null);
+  const [incomingCall, setIncomingCall] = useState<IncomingCall | null>(null);
+
+  const acceptIncoming = () => {
+    if (!incomingCall) return;
+    const { matchId, callType, caller } = incomingCall;
+    setIncomingCall(null);
+    requestAutoAnswer(matchId, callType);
+    navigate("/chat", { state: { matchId, matchedProfile: { id: caller.id, name: caller.name, photos: caller.photos } } });
+  };
+
+  const declineIncoming = (withMessage: boolean) => {
+    if (!incomingCall) return;
+    const { matchId } = incomingCall;
+    setIncomingCall(null);
+    messagesApi.callSignal(matchId, "call-reject").catch(() => {});
+    if (withMessage) {
+      messagesApi.sendMessage(matchId, "Agora não posso atender. Ligo-te mais tarde.").catch(() => {});
+    }
+  };
   const [followerNotif, setFollowerNotif] = useState<FollowerNotif | null>(null);
   const [friendNotif, setFriendNotif] = useState<FriendNotif | null>(null);
 
@@ -138,6 +160,20 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
               setFollowerNotif(notif);
               setTimeout(() => setFollowerNotif(null), 6000);
             }
+            if (payload.type === "incoming_call") {
+              // The open conversation already shows its own ringing screen for this match.
+              if (openChat.matchId === payload.match_id) return;
+              setIncomingCall({
+                matchId: payload.match_id,
+                callType: payload.call_type === "video" ? "video" : "audio",
+                caller: { id: payload.caller?.id, name: payload.caller?.name || "Match", photos: payload.caller?.photos || [] },
+              });
+              return;
+            }
+            if (payload.type === "call_cancelled") {
+              setIncomingCall((c) => (c && c.matchId === payload.match_id ? null : c));
+              return;
+            }
             if (payload.type === "support_reply" || payload.type === "support_ticket") {
               const isReply = payload.type === "support_reply";
               setBroadcastNotif({
@@ -182,6 +218,17 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
   return (
     <>
       {children}
+
+      <AnimatePresence>
+        {incomingCall && (
+          <IncomingCallScreen
+            call={incomingCall}
+            onAccept={acceptIncoming}
+            onDecline={() => declineIncoming(false)}
+            onDeclineWithMessage={() => declineIncoming(true)}
+          />
+        )}
+      </AnimatePresence>
 
       {/* Admin broadcast banner */}
       <AnimatePresence>
@@ -318,7 +365,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
                       <img src={resolveMediaUrl(notif.user.photos[0])} alt={notif.user.name} className="w-full h-full object-cover" />
                     ) : (
                       <div className="w-full h-full bg-[#CE1126] flex items-center justify-center text-white font-bold text-lg">
-                        {notif.user.name[0].toUpperCase()}
+                        {initialOf(notif.user.name)}
                       </div>
                     )}
                   </div>

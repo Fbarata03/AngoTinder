@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { initialOf } from "../utils/initials";
 import { LifeBuoy, Send, RotateCcw, CheckCircle } from "lucide-react";
 import { adminRequest, resolvePhoto } from "../adminApi";
 
@@ -108,7 +109,7 @@ export function AdminSupportTab({ onChanged }: { onChanged?: () => void }) {
             <li key={t.id} className="bg-gray-900 border border-white/10 rounded-2xl p-4">
               <div className="flex items-start gap-3">
                 <div className="w-10 h-10 rounded-full overflow-hidden bg-white/10 flex-shrink-0 flex items-center justify-center font-bold">
-                  {t.photo ? <img src={resolvePhoto(t.photo)} alt="" className="w-full h-full object-cover" /> : (t.name[0] || "?").toUpperCase()}
+                  {t.photo ? <img src={resolvePhoto(t.photo)} alt="" className="w-full h-full object-cover" /> : initialOf(t.name)}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-start justify-between gap-2">

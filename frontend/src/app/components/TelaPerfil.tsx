@@ -50,6 +50,8 @@ export function TelaPerfil() {
         hometown: profile.hometown,
         interests: profile.interests,
         incognito_mode: profile.incognito_mode ?? 0,
+        gender: profile.gender,
+        looking_for: profile.looking_for,
       });
       updateUser(updated);
       setSaved(true);
@@ -163,6 +165,19 @@ export function TelaPerfil() {
             placeholder="A tua idade" />
         </div>
 
+        <ChoiceRow
+          label="Sou"
+          value={profile.gender || "other"}
+          options={[{ v: "male", l: "Homem" }, { v: "female", l: "Mulher" }, { v: "other", l: "Outro" }]}
+          onChange={(v) => setProfile({ ...profile, gender: v })}
+        />
+        <ChoiceRow
+          label="Quero conhecer"
+          value={profile.looking_for || "all"}
+          options={[{ v: "women", l: "Mulheres" }, { v: "men", l: "Homens" }, { v: "all", l: "Todos" }]}
+          onChange={(v) => setProfile({ ...profile, looking_for: v })}
+        />
+
         <div className="mb-5">
           <label className="block mb-2 font-semibold text-[15px] flex items-center gap-1.5">
             <MapPin className="w-4 h-4 text-muted-foreground" /> Província
@@ -267,11 +282,11 @@ export function TelaPerfil() {
           <div className="flex items-center gap-3">
             <EyeOff className="w-5 h-5 text-foreground/70 flex-shrink-0" />
             <div>
-              <p className="font-medium text-[15px]">Modo incógnito</p>
+              <p className="font-medium text-[15px]">Pausar o meu perfil</p>
               <p className="text-sm text-muted-foreground font-medium">
                 {(profile.incognito_mode ?? 0) === 1
-                  ? "Só apareces a quem tu gostaste"
-                  : "Visível para todos na descoberta"}
+                  ? "Não apareces no Descobrir de ninguém"
+                  : "Estás visível no Descobrir"}
               </p>
             </div>
           </div>
@@ -289,5 +304,33 @@ export function TelaPerfil() {
 
       <BottomNav active="settings" />
     </div>
+  );
+}
+
+function ChoiceRow({ label, value, options, onChange }: {
+  label: string;
+  value: string;
+  options: { v: string; l: string }[];
+  onChange: (v: string) => void;
+}) {
+  return (
+    <fieldset className="mb-5">
+      <legend className="block mb-2 font-semibold text-[15px]">{label}</legend>
+      <div className="grid grid-cols-3 gap-2">
+        {options.map((o) => (
+          <button
+            key={o.v}
+            type="button"
+            aria-pressed={value === o.v}
+            onClick={() => onChange(o.v)}
+            className={`h-11 rounded-full font-semibold text-[15px] border transition-colors ${
+              value === o.v ? "border-primary bg-primary/5 text-primary" : "border-border text-foreground hover:border-foreground/40"
+            }`}
+          >
+            {o.l}
+          </button>
+        ))}
+      </div>
+    </fieldset>
   );
 }

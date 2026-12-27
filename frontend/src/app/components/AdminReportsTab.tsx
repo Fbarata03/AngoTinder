@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { initialOf } from "../utils/initials";
 import { Flag, CheckCircle, Eye } from "lucide-react";
 import { adminRequest, resolvePhoto } from "../adminApi";
 
@@ -91,7 +92,7 @@ export function AdminReportsTab({ onOpenUser, onChanged }: { onOpenUser: (userId
             <li key={r.id} className="bg-gray-900 border border-white/10 rounded-2xl p-4">
               <div className="flex items-start gap-3">
                 <div className="w-12 h-12 rounded-xl overflow-hidden bg-white/10 flex-shrink-0 flex items-center justify-center font-bold">
-                  {r.reported_photo ? <img src={resolvePhoto(r.reported_photo)} alt="" className="w-full h-full object-cover" /> : (r.reported_name[0] || "?").toUpperCase()}
+                  {r.reported_photo ? <img src={resolvePhoto(r.reported_photo)} alt="" className="w-full h-full object-cover" /> : initialOf(r.reported_name)}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-start justify-between gap-2">

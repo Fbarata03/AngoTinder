@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { initialOf, nameIndex } from "../utils/initials";
 import { Heart, X, Search, BadgeCheck, ChevronLeft } from "lucide-react";
 import { ScreenHeader, HeaderIconButton } from "./ScreenHeader";
 import { useNavigate } from "react-router";
@@ -139,8 +140,8 @@ export function TelaLikes() {
                     <img src={resolveMediaUrl(like.photos[0])} alt={like.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-5xl font-bold text-white"
-                      style={{ backgroundColor: ["#CE1126","#8B0000","#D4A017","#006400"][like.name.charCodeAt(0) % 4] }}>
-                      {like.name[0].toUpperCase()}
+                      style={{ backgroundColor: ["#CE1126","#8B0000","#D4A017","#006400"][nameIndex(like.name, 4)] }}>
+                      {initialOf(like.name)}
                     </div>
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
@@ -148,7 +149,7 @@ export function TelaLikes() {
                     <BadgeCheck className="absolute top-3 right-3 w-6 h-6 text-white fill-[#1C8CF0]" aria-label="Perfil verificado" />
                   )}
                   <div className="absolute bottom-0 left-0 right-0 px-3 pb-[60px] pointer-events-none">
-                    <p className="text-white font-bold text-[17px] leading-tight truncate">{like.name}, {like.age}</p>
+                    <p className="text-white font-bold text-[17px] leading-tight truncate">{[like.name, like.age].filter(Boolean).join(", ")}</p>
                     <p className="text-white/80 text-[13px] font-medium truncate">{like.location}</p>
                   </div>
                   {/* Pass button */}

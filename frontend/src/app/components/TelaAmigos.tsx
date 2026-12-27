@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { nameIndex } from "../utils/initials";
 import { Users, UserPlus, Clock, Check, X, MessageCircle, UserMinus, Star } from "lucide-react";
 import { useNavigate } from "react-router";
 import { motion, AnimatePresence } from "motion/react";
@@ -12,7 +13,7 @@ type Tab = "friends" | "received" | "sent";
 
 function Avatar({ photo, name, size = "md" }: { photo?: string; name: string; size?: "sm" | "md" | "lg" }) {
   const colors = ["#CE1126", "#8B0000", "#D4A017", "#006400", "#003E7E"];
-  const bg = colors[(name.charCodeAt(0) || 0) % colors.length];
+  const bg = colors[nameIndex(name, colors.length)];
   const sizeClass = size === "sm" ? "w-10 h-10 text-sm" : size === "lg" ? "w-16 h-16 text-xl" : "w-12 h-12 text-base";
   const initials = name.split(" ").filter(Boolean).slice(0, 2).map(n => n[0]).join("").toUpperCase() || "?";
 

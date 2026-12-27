@@ -1,15 +1,19 @@
 import { useState, useEffect, useRef, useCallback, Fragment } from "react";
+import { initialOf, nameIndex } from "../utils/initials";
 import {
   Heart, User, MessageCircle, Send, ArrowLeft, Sparkles, Star,
   Phone, Video, PhoneOff, VideoOff, Mic, MicOff, PhoneCall, Trash2, ImageIcon,
   CheckCheck, Smile, X as XIcon, Play, Pause, Volume2, VolumeX, RefreshCw,
-  Paperclip, FileText, Film, BadgeCheck,
+  Paperclip, FileText, Film, BadgeCheck, ChevronDown,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { useNavigate, useLocation } from "react-router";
 import { AfricanPattern } from "./AfricanPatterns";
 import { ScreenHeader } from "./ScreenHeader";
+import { IncomingCallScreen } from "./IncomingCallScreen";
+import { playRingback, playHangupTone } from "../callTones";
+import { openChat, peekAutoAnswer, clearAutoAnswer } from "../callSession";
 import { BottomNav } from "./BottomNav";
 import { motion, AnimatePresence } from "motion/react";
 import { matchesApi, messagesApi, notificationsApi, profilesApi, createChatSocket, resolveMediaUrl, Match, Message, User as UserProfile } from "../api";
@@ -201,7 +205,7 @@ function DocMessage({ url, filename, isOwn }: { url: string; filename: string; i
 
 function Avatar({ photo, name }: { photo?: string; name: string }) {
   const colors = ["#CE1126", "#8B0000", "#D4A017", "#006400"];
-  const bg = colors[(name.charCodeAt(0) || 0) % colors.length];
+  const bg = colors[nameIndex(name, colors.length)];
   const initials = name
     .split(" ")
     .filter(Boolean)
@@ -444,6 +448,10 @@ function ChatList({ onSelectMatch, autoOpenMatchId, selectedMatchId, hideMobileN
           <BottomNav active="chats" />
         </div>
       )}
+      {/* Desktop: the list is a sidebar, so the nav sits at its bottom instead of across the screen. */}
+      <div className="hidden md:block flex-shrink-0">
+        <BottomNav active="chats" inline />
+      </div>
       {viewProfileMatch && (
         <ProfileModal open={true} onClose={() => setViewProfileMatch(null)} match={viewProfileMatch} />
       )}
@@ -504,6 +512,15 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
   const [speakerOn, setSpeakerOn] = useState(true);
   const [facingFront, setFacingFront] = useState(true);
   const [callDuration, setCallDuration] = useState(0);
+  const [callMinimized, setCallMinimized] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
+  const [answered, setAnswered] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const [callEnded, setCallEnded] = useState<{ label: string; duration: number } | null>(null);
+  // Answer requested from the global ringing screen before this chat was open.
+  const [autoAnswer, setAutoAnswer] = useState<"audio" | "video" | null>(() => peekAutoAnswer(match.match_id));
+  const autoAnswerRef = useRef(autoAnswer);
+  useEffect(() => { autoAnswerRef.current = autoAnswer; }, [autoAnswer]);
   // streamTick: incrementado sempre que local ou remote stream mudam â dispara re-aplicação
   const [streamTick, setStreamTick] = useState(0);
   const bumpStream = useCallback(() => setStreamTick((n) => n + 1), []);
@@ -521,8 +538,29 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
   const pendingOfferRef = useRef<RTCSessionDescriptionInit | null>(null);
   const turnCacheRef = useRef<{ exp: number; server: RTCIceServer } | null>(null);
   const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
+  // Caller keeps its offer + ICE candidates so it can re-send them when a callee
+  // who answered from another screen joins the room late ("call-ready").
+  const isCallerRef = useRef(false);
+  const lastOfferSdpRef = useRef<string | null>(null);
+  const sentCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
+  const stopRingbackRef = useRef<(() => void) | null>(null);
+  const noAnswerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const callDurationRef = useRef(0);
+  const localPipBoundsRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => { callStateRef.current = callState; }, [callState]);
+  useEffect(() => { callDurationRef.current = callDuration; }, [callDuration]);
+  useEffect(() => {
+    openChat.matchId = match.match_id;
+    return () => { if (openChat.matchId === match.match_id) openChat.matchId = null; };
+  }, [match.match_id]);
+  // Video calls: controls fade out after a few seconds; tapping the screen brings them back.
+  useEffect(() => {
+    if (callState !== "connected" || callType !== "video" || !controlsVisible) return;
+    const t = setTimeout(() => setControlsVisible(false), 5000);
+    return () => clearTimeout(t);
+  }, [callState, callType, controlsVisible]);
   useEffect(() => { callTypeRef.current = callType; }, [callType]);
   useEffect(() => { recordingTimeRef.current = recordingTime; }, [recordingTime]);
   useEffect(() => {
@@ -612,7 +650,26 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
     }
   }, []);
 
-  const endCall = useCallback(() => {
+  const endCall = useCallback((label?: string) => {
+    const wasActive = callStateRef.current !== "idle";
+    stopRingbackRef.current?.();
+    stopRingbackRef.current = null;
+    if (noAnswerTimerRef.current) { clearTimeout(noAnswerTimerRef.current); noAnswerTimerRef.current = null; }
+    if (reconnectTimerRef.current) { clearTimeout(reconnectTimerRef.current); reconnectTimerRef.current = null; }
+    pendingCandidatesRef.current = [];
+    sentCandidatesRef.current = [];
+    lastOfferSdpRef.current = null;
+    isCallerRef.current = false;
+    if (wasActive || label) {
+      const duration = callDurationRef.current;
+      setCallEnded({ label: label || "Chamada terminada", duration });
+      setTimeout(() => setCallEnded(null), 2200);
+      playHangupTone();
+    }
+    setReconnecting(false);
+    setAnswered(false);
+    setCallMinimized(false);
+    setControlsVisible(true);
     pcRef.current?.close();
     pcRef.current = null;
     localStreamRef.current?.getTracks().forEach((t) => t.stop());
@@ -648,7 +705,10 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
     pcRef.current = pc;
 
     pc.onicecandidate = (e) => {
-      if (e.candidate) sendSignal({ type: "ice-candidate", candidate: e.candidate });
+      if (!e.candidate) return;
+      const candidate = e.candidate.toJSON();
+      if (isCallerRef.current) sentCandidatesRef.current.push(candidate);
+      sendSignal({ type: "ice-candidate", candidate });
     };
 
     pc.ontrack = (e) => {
@@ -666,10 +726,32 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
     pc.onconnectionstatechange = () => {
       if (pc.connectionState === "connected") {
         setCallState("connected");
-        callTimerRef.current = setInterval(() => setCallDuration((d) => d + 1), 1000);
+        setReconnecting(false);
+        stopRingbackRef.current?.();
+        stopRingbackRef.current = null;
+        if (noAnswerTimerRef.current) { clearTimeout(noAnswerTimerRef.current); noAnswerTimerRef.current = null; }
+        if (reconnectTimerRef.current) { clearTimeout(reconnectTimerRef.current); reconnectTimerRef.current = null; }
+        // Only one timer per call — a reconnect fires "connected" again.
+        if (!callTimerRef.current) {
+          callTimerRef.current = setInterval(() => setCallDuration((d) => d + 1), 1000);
+        }
       }
-      if (pc.connectionState === "disconnected" || pc.connectionState === "failed") {
-        endCall();
+      if (pc.connectionState === "disconnected") {
+        // Often transient (Wi-Fi ↔ mobile data). Give it time before giving up.
+        setReconnecting(true);
+        if (!reconnectTimerRef.current) {
+          reconnectTimerRef.current = setTimeout(() => {
+            reconnectTimerRef.current = null;
+            if (pcRef.current === pc && pc.connectionState !== "connected") {
+              sendSignal({ type: "call-end" });
+              endCall("Ligação perdida");
+            }
+          }, 12000);
+        }
+      }
+      if (pc.connectionState === "failed") {
+        sendSignal({ type: "call-end" });
+        endCall("Não foi possível ligar");
       }
     };
     return pc;
@@ -688,6 +770,9 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
       ws.onopen = () => {
         if (!active) return;
         setConnected(true);
+        if (autoAnswerRef.current) {
+          try { ws.send(JSON.stringify({ type: "call-ready" })); } catch { /* ignore */ }
+        }
         wsPingRef.current = setInterval(() => {
           try {
             if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "ping" }));
@@ -712,6 +797,8 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
             const data = payload.data as Message;
             setMessages((prev) => prev.some((m) => m.id === data.id) ? prev : [...prev, data]);
             markLastSeen(match.match_id, data.created_at);
+            // Keep the conversation list (preview + order) in sync, including our own messages.
+            window.dispatchEvent(new Event("angotinder:new_message"));
             // The other person sent a message â they stopped typing
             setPeerTyping(false);
             return;
@@ -750,13 +837,39 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
               sendSignal({ type: "call-busy" });
               return;
             }
-            setCallType((payload.callType as "audio" | "video") || "audio");
+            const offeredType = (payload.callType as "audio" | "video") || "audio";
+            setCallType(offeredType);
+            callTypeRef.current = offeredType;
             pendingOfferRef.current = { type: "offer", sdp: payload.sdp as string };
-            setCallState("incoming");
+            if (autoAnswerRef.current) {
+              setAutoAnswer(null);
+              autoAnswerRef.current = null;
+              clearAutoAnswer(match.match_id);
+              acceptCallRef.current?.(offeredType);
+            } else {
+              setCallState("incoming");
+            }
+          }
+
+          if (type === "call-ready") {
+            // Callee answered from another screen and just joined: replay offer + candidates.
+            if (callStateRef.current === "calling" && isCallerRef.current && lastOfferSdpRef.current) {
+              sendSignal({ type: "call-offer", sdp: lastOfferSdpRef.current, callType: callTypeRef.current });
+              for (const c of sentCandidatesRef.current) sendSignal({ type: "ice-candidate", candidate: c });
+            }
           }
 
           if (type === "call-answer" && pcRef.current) {
             await pcRef.current.setRemoteDescription({ type: "answer", sdp: payload.sdp as string });
+            setAnswered(true);
+            stopRingbackRef.current?.();
+            stopRingbackRef.current = null;
+            if (noAnswerTimerRef.current) { clearTimeout(noAnswerTimerRef.current); noAnswerTimerRef.current = null; }
+            // Candidates that arrived before the answer were queued — apply them now.
+            for (const c of pendingCandidatesRef.current) {
+              try { await pcRef.current.addIceCandidate(c); } catch { /* stale */ }
+            }
+            pendingCandidatesRef.current = [];
           }
 
           if (type === "ice-candidate") {
@@ -773,13 +886,14 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
             }
           }
 
-          if (type === "call-end" || type === "call-reject") {
+          if (type === "call-end") {
             endCall();
           }
-
+          if (type === "call-reject") {
+            endCall(callStateRef.current === "connected" ? undefined : "Chamada recusada");
+          }
           if (type === "call-busy") {
-            endCall();
-            alert("A outra pessoa já está em chamada.");
+            endCall("Ocupado noutra chamada");
           }
         } catch { /* ignore */ }
       };
@@ -793,10 +907,21 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
       if (wsPingRef.current) { clearInterval(wsPingRef.current); wsPingRef.current = null; }
       if (typingTimeoutRef.current) { clearTimeout(typingTimeoutRef.current); typingTimeoutRef.current = null; }
       if (recordingTimerRef.current) { clearInterval(recordingTimerRef.current); recordingTimerRef.current = null; }
+      // Leaving the conversation mid-call: tell the other side instead of leaving them hanging.
+      if (callStateRef.current !== "idle" && wsRef.current?.readyState === WebSocket.OPEN) {
+        try { wsRef.current.send(JSON.stringify({ type: "call-end" })); } catch { /* ignore */ }
+      }
       wsRef.current?.close();
       endCall();
     };
   }, [match.match_id, endCall]);
+
+  // Answered elsewhere but the offer never arrived (caller hung up meanwhile).
+  useEffect(() => {
+    if (!autoAnswer) return;
+    const t = setTimeout(() => { setAutoAnswer(null); clearAutoAnswer(match.match_id); }, 15000);
+    return () => clearTimeout(t);
+  }, [autoAnswer]);
 
   useEffect(() => {
     if (!showEmojis) return;
@@ -839,33 +964,52 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
       };
       const stream = await navigator.mediaDevices.getUserMedia(constraints);
       localStreamRef.current = stream;
+      isCallerRef.current = true;
       setCallType(type);
+      callTypeRef.current = type;
       setCallState("calling");
+      setCallMinimized(false);
       bumpStream(); // Aplicar stream local imediatamente
       const pc = await createPC();
       stream.getTracks().forEach((t) => pc.addTrack(t, stream));
       const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: type === "video" });
       await pc.setLocalDescription(offer);
+      lastOfferSdpRef.current = offer.sdp ?? null;
       sendSignal({ type: "call-offer", sdp: offer.sdp, callType: type });
+      stopRingbackRef.current = playRingback();
+      noAnswerTimerRef.current = setTimeout(() => {
+        noAnswerTimerRef.current = null;
+        if (callStateRef.current === "calling") {
+          sendSignal({ type: "call-end" });
+          endCall("Sem resposta");
+        }
+      }, 45000);
     } catch (err) {
+      localStreamRef.current?.getTracks().forEach((t) => t.stop());
+      localStreamRef.current = null;
       setCallState("idle");
+      isCallerRef.current = false;
       const msg = err instanceof Error && err.name === "NotAllowedError"
-        ? "Permissão negada. Ativa o microfone/câmara nas definições do browser."
+        ? "Sem permissão para o microfone ou a câmara. Ativa-a nas definições do browser."
         : type === "video"
-          ? "Não foi possível aceder à  câmara. Verifica as permissões."
-          : "Não foi possível aceder ao microfone. Verifica as permissões.";
-      alert(msg);
+          ? "Não foi possível usar a câmara."
+          : "Não foi possível usar o microfone.";
+      setCallEnded({ label: msg, duration: 0 });
+      setTimeout(() => setCallEnded(null), 3500);
     }
   };
 
-  const acceptCall = async () => {
+  const acceptCall = async (typeOverride?: "audio" | "video") => {
+    const type = typeOverride ?? callTypeRef.current;
     try {
       const constraints: MediaStreamConstraints = {
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-        video: callType === "video" ? { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } } : false,
+        video: type === "video" ? { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } } : false,
       };
       const stream = await navigator.mediaDevices.getUserMedia(constraints);
       localStreamRef.current = stream;
+      setAnswered(true);
+      setCallMinimized(false);
       setCallState("calling");
       bumpStream(); // Aplicar stream local imediatamente
       const pc = await createPC();
@@ -882,14 +1026,20 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
       }
     } catch {
       sendSignal({ type: "call-reject" });
-      endCall();
-      alert("Não foi possível aceder ao microfone/câmara. Verifica as permissões.");
+      endCall("Sem acesso ao microfone ou à câmara");
     }
   };
+  const acceptCallRef = useRef<((t?: "audio" | "video") => Promise<void>) | null>(null);
+  acceptCallRef.current = acceptCall;
 
   const rejectCall = () => {
     sendSignal({ type: "call-reject" });
-    endCall();
+    endCall("Chamada recusada");
+  };
+
+  const rejectWithMessage = () => {
+    rejectCall();
+    sendViaWsOrApi("Agora não posso atender. Ligo-te mais tarde.").catch(() => { });
   };
 
   const hangUp = () => {
@@ -1018,6 +1168,7 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
     } else {
       const msg = await (messagesApi as any).sendMessage(match.match_id, textStr, replyId);
       setMessages((m) => [...m, msg]);
+      window.dispatchEvent(new Event("angotinder:new_message"));
     }
     setTimeout(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, 50);
   };
@@ -1234,14 +1385,21 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
       {/* O srcObject é gerido pelo useEffect central com retries */}
       <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
       {/* Vídeo local: mostrado no overlay quando em chamada de vídeo */}
-      <video
+      <div ref={localPipBoundsRef} className="fixed inset-3 pointer-events-none" aria-hidden="true" />
+      <motion.video
         ref={localVideoRef}
         autoPlay playsInline muted
+        drag={callState === "connected"}
+        dragConstraints={localPipBoundsRef}
+        dragMomentum={false}
         className={`
-          mirror object-cover
-          ${callState !== "idle" && callType === "video"
-            ? "absolute top-4 right-4 z-[60] w-24 h-32 sm:w-32 sm:h-44 md:w-40 md:h-52 rounded-2xl border-2 border-secondary shadow-2xl bg-gray-900"
+          ${facingFront ? "mirror" : ""} object-cover bg-gray-900
+          ${callState !== "idle" && callState !== "incoming" && callType === "video" && !callMinimized
+            ? callState === "connected"
+              ? "fixed top-28 right-4 z-[203] w-28 h-40 sm:w-36 sm:h-52 rounded-2xl shadow-2xl ring-1 ring-white/20 cursor-grab active:cursor-grabbing touch-none"
+              : "fixed inset-0 z-[201] w-full h-full"
             : "hidden"}
+          ${videoOff ? "opacity-0" : ""}
         `}
       />
       {/* Vídeo remoto: mostrado em full quando chamada de vídeo conectada */}
@@ -1250,11 +1408,23 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
         autoPlay playsInline
         className={`
           object-cover
-          ${callState === "connected" && callType === "video"
-            ? "absolute inset-0 z-[55] w-full h-full"
+          ${callState === "connected" && callType === "video" && !callMinimized
+            ? "fixed inset-0 z-[201] w-full h-full bg-black"
             : "hidden"}
         `}
       />
+
+      {callMinimized && callState !== "idle" && (
+        <button
+          type="button"
+          onClick={() => { setCallMinimized(false); setControlsVisible(true); }}
+          className="relative z-20 flex-shrink-0 w-full bg-[#1DAA61] text-white text-sm font-semibold py-2 safe-top flex items-center justify-center gap-2"
+        >
+          <Phone className="w-4 h-4" />
+          Toca para voltar à chamada
+          {callState === "connected" && <span className="tabular-nums font-normal opacity-90">· {formatDuration(callDuration)}</span>}
+        </button>
+      )}
 
       {/* Header */}
       <div className="relative bg-background/95 backdrop-blur-md border-b border-border z-10 flex-shrink-0 safe-top">
@@ -1452,12 +1622,15 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
                         <span className={`text-[10px] font-bold ${isOwn ? "text-white/55" : "text-muted-foreground"}`}>
                           {new Date(msg.created_at).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}
                         </span>
-                        {isOwn && (
-                          <>
-                            <CheckCheck className={`w-3.5 h-3.5 transition-colors ${readUntilId > 0 && msg.id <= readUntilId ? "text-blue-400" : "text-white/35"}`} />
-                            <CheckCheck className={`w-3.5 h-3.5 transition-colors ${((msg as any).read_at) || (readUntilId > 0 && msg.id <= readUntilId) ? "text-blue-400" : "text-white/35"}`} />
-                          </>
-                        )}
+                        {isOwn && (() => {
+                          const read = Boolean((msg as any).read_at) || (readUntilId > 0 && msg.id <= readUntilId);
+                          return (
+                            <CheckCheck
+                              aria-label={read ? "Lida" : "Entregue"}
+                              className={`w-4 h-4 transition-colors ${read ? "text-[#9fe0ff]" : "text-white/50"}`}
+                            />
+                          );
+                        })()}
                       </div>
                     )}
                     {(msg as any).reaction && (
@@ -1809,122 +1982,48 @@ function ChatConversation({ match, onBack }: { match: Match; onBack: () => void 
         )}
       </AnimatePresence>
 
-      {/* ââ Incoming Call overlay ââ */}
+      {/* Chamada recebida com a conversa aberta */}
       <AnimatePresence>
         {callState === "incoming" && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="absolute inset-0 z-50 bg-black/95 backdrop-blur-sm flex flex-col items-center justify-center gap-8">
-            <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-secondary shadow-2xl animate-pulse">
-              <Avatar photo={match.photos[0]} name={match.name} />
-            </div>
-            <div className="text-center">
-              <p className="text-white/60 text-sm font-bold mb-2">
-                {callType === "video" ? "📹 Chamada de vídeo" : "📞 Chamada de voz"}
-              </p>
-              <h2 className="text-3xl font-bold text-white">{match.name}</h2>
-              <p className="text-secondary font-bold mt-2 animate-pulse">Chamada recebida...</p>
-            </div>
-            <div className="flex gap-12">
-              <button onClick={rejectCall}
-                className="w-20 h-20 bg-red-500 hover:bg-red-600 active:scale-95 rounded-full flex flex-col items-center justify-center gap-1 shadow-xl transition-all">
-                <PhoneOff className="w-8 h-8 text-white" />
-                <span className="text-white text-xs font-bold">Recusar</span>
-              </button>
-              <button onClick={acceptCall}
-                className="w-20 h-20 bg-green-500 hover:bg-green-600 active:scale-95 rounded-full flex flex-col items-center justify-center gap-1 shadow-xl transition-all">
-                <PhoneCall className="w-8 h-8 text-white" />
-                <span className="text-white text-xs font-bold">Aceitar</span>
-              </button>
-            </div>
-          </motion.div>
+          <IncomingCallScreen
+            call={{ matchId: match.match_id, callType, caller: { id: match.id, name: match.name, photos: match.photos } }}
+            onAccept={() => acceptCall()}
+            onDecline={rejectCall}
+            onDeclineWithMessage={rejectWithMessage}
+          />
         )}
       </AnimatePresence>
 
-      {/* ââ Calling (a aguardar) overlay ââ */}
+      {/* Ecrã de chamada (a chamar / a ligar / ligada / terminada) */}
       <AnimatePresence>
-        {callState === "calling" && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="absolute inset-0 z-50 bg-black/95 backdrop-blur-sm flex flex-col items-center justify-center gap-6">
-            {/* Preview da câmara própria enquanto aguarda (só vídeo) */}
-            {callType === "video" && (
-              <p className="text-secondary/70 text-xs font-bold tracking-wide uppercase">A tua câmara</p>
-            )}
-            <div className="w-36 h-36 rounded-full overflow-hidden border-4 border-secondary shadow-2xl">
-              <Avatar photo={match.photos[0]} name={match.name} />
-            </div>
-            <div className="text-center">
-              <p className="text-white/60 text-sm font-bold mb-1">
-                {callType === "video" ? "📹 Chamada de vídeo" : "📞 Chamada de voz"}
-              </p>
-              <h2 className="text-3xl font-bold text-white">{match.name}</h2>
-              <p className="text-secondary font-bold mt-2 animate-pulse">A chamar...</p>
-            </div>
-            <button onClick={hangUp}
-              className="w-16 h-16 bg-red-500 hover:bg-red-600 active:scale-95 rounded-full flex items-center justify-center shadow-xl transition-all">
-              <PhoneOff className="w-7 h-7 text-white" />
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* ââ Chamada activa overlay ââ */}
-      <AnimatePresence>
-        {callState === "connected" && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="absolute inset-0 z-50 bg-black flex flex-col">
-
-            {/* Área principal: vídeo remoto ou avatar para chamada de voz */}
-            <div className="flex-1 relative bg-gray-950 overflow-hidden">
-              {callType === "audio" && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-4">
-                  <div className="w-36 h-36 md:w-48 md:h-48 rounded-full overflow-hidden border-4 border-secondary shadow-2xl">
-                    <Avatar photo={match.photos[0]} name={match.name} />
-                  </div>
-                  <h2 className="text-3xl font-bold text-white">{match.name}</h2>
-                  <p className="text-secondary/80 text-sm font-bold animate-pulse">Em chamada de voz</p>
-                </div>
-              )}
-              {/* Nota: o <video remoteVideoRef> está sempre no DOM (acima),
-                  posicionado com absolute inset-0 quando callState==="connected" && callType==="video" */}
-
-              {/* Timer */}
-              <div className="absolute top-4 left-1/2 -translate-x-1/2 z-10 bg-black/70 px-5 py-2 rounded-full">
-                <p className="text-secondary font-bold text-sm tracking-widest">{formatDuration(callDuration)}</p>
-              </div>
-
-              {/* Nome do outro utilizador (vídeo) */}
-              {callType === "video" && (
-                <div className="absolute bottom-4 left-4 z-10 bg-black/60 px-3 py-1.5 rounded-full">
-                  <p className="text-white font-bold text-sm">{match.name}</p>
-                </div>
-              )}
-            </div>
-
-            {/* Controlos estilo WhatsApp */}
-            <div className="bg-black/95 px-3 py-5 md:py-6 flex items-center justify-around flex-shrink-0 border-t border-white/10 safe-bottom">
-              <CallBtn onClick={toggleSpeaker} active={!speakerOn}
-                label={speakerOn ? "Altifalante" : "Auricular"}
-                icon={speakerOn ? <Volume2 className="w-6 h-6 text-white" /> : <VolumeX className="w-6 h-6 text-white" />} />
-              <CallBtn onClick={toggleMute} active={muted}
-                label={muted ? "Ativar Mic" : "Silenciar"}
-                icon={muted ? <MicOff className="w-6 h-6 text-white" /> : <Mic className="w-6 h-6 text-white" />} />
-              <button onClick={hangUp}
-                className="w-16 h-16 bg-red-500 hover:bg-red-600 active:scale-95 rounded-full flex items-center justify-center shadow-xl transition-all">
-                <PhoneOff className="w-7 h-7 text-white" />
-              </button>
-              <CallBtn onClick={toggleVideo} active={videoOff}
-                label={videoOff ? "Ligar Cam" : "Câmara"}
-                icon={videoOff ? <VideoOff className="w-6 h-6 text-white" /> : <Video className="w-6 h-6 text-white" />} />
-              {callType === "video" ? (
-                <CallBtn onClick={flipCamera} active={false}
-                  label="Inverter"
-                  icon={<RefreshCw className="w-5 h-5 text-white" />} />
-              ) : (
-                <div className="w-14 h-14 opacity-0 pointer-events-none" />
-              )}
-            </div>
-          </motion.div>
-        )}
+        {((callState === "calling" || callState === "connected") && !callMinimized) || callEnded ? (
+          <CallScreen
+            name={match.name}
+            photo={match.photos[0] ? resolveMediaUrl(match.photos[0]) : ""}
+            callType={callType}
+            status={
+              callEnded
+                ? `${callEnded.label}${callEnded.duration ? ` · ${formatDuration(callEnded.duration)}` : ""}`
+                : reconnecting ? "A religar…"
+                : callState === "connected" ? formatDuration(callDuration)
+                : answered ? "A ligar…"
+                : "A chamar…"
+            }
+            ended={!!callEnded}
+            showVideo={callType === "video" && !callEnded && (callState === "connected" || callState === "calling") && !videoOff}
+            controlsVisible={controlsVisible || callType !== "video" || callState !== "connected"}
+            onToggleControls={() => setControlsVisible((v) => !v)}
+            muted={muted}
+            speakerOn={speakerOn}
+            videoOff={videoOff}
+            onMinimize={() => setCallMinimized(true)}
+            onToggleMute={toggleMute}
+            onToggleSpeaker={toggleSpeaker}
+            onToggleVideo={toggleVideo}
+            onFlipCamera={flipCamera}
+            onHangUp={hangUp}
+          />
+        ) : null}
       </AnimatePresence>
     </div>
   );
@@ -1943,7 +2042,7 @@ function ProfileModal({ open, onClose, match }: { open: boolean; onClose: () => 
             <img src={resolveMediaUrl(photos[photoIdx])} alt={match.name} className="w-full h-full object-cover" />
           ) : (
             <div className="w-full h-full flex items-center justify-center text-6xl font-bold text-white bg-primary">
-              {match.name[0]?.toUpperCase()}
+              {initialOf(match.name)}
             </div>
           )}
           {/* Photo nav dots */}
@@ -2014,13 +2113,136 @@ function ProfileModal({ open, onClose, match }: { open: boolean; onClose: () => 
     </div>
   );
 }
-function CallBtn({ onClick, active, label, icon }: { onClick: () => void; active: boolean; label: string; icon: React.ReactNode }) {
+function CallControl({ label, onClick, active = false, children }: {
+  label: string; onClick: () => void; active?: boolean; children: React.ReactNode;
+}) {
   return (
-    <button onClick={onClick}
-      className={`w-14 h-14 rounded-full flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${active ? "bg-white/30" : "bg-white/10 hover:bg-white/20"}`}>
-      {icon}
-      <span className="text-white/60 text-xs">{label}</span>
-    </button>
+    <div className="flex flex-col items-center gap-1.5 w-16">
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); onClick(); }}
+        aria-label={label}
+        aria-pressed={active}
+        className={`w-14 h-14 rounded-full flex items-center justify-center transition-colors active:scale-95 ${
+          active ? "bg-white text-[#111]" : "bg-white/15 text-white hover:bg-white/25"
+        }`}
+      >
+        {children}
+      </button>
+      <span className="text-[11px] text-white/80 text-center leading-tight">{label}</span>
+    </div>
+  );
+}
+
+interface CallScreenProps {
+  name: string;
+  photo: string;
+  callType: "audio" | "video";
+  status: string;
+  ended: boolean;
+  showVideo: boolean;
+  controlsVisible: boolean;
+  onToggleControls: () => void;
+  muted: boolean;
+  speakerOn: boolean;
+  videoOff: boolean;
+  onMinimize: () => void;
+  onToggleMute: () => void;
+  onToggleSpeaker: () => void;
+  onToggleVideo: () => void;
+  onFlipCamera: () => void;
+  onHangUp: () => void;
+}
+
+/** WhatsApp-style call screen. Video elements live outside (always mounted) and sit underneath. */
+function CallScreen(p: CallScreenProps) {
+  const isVideo = p.callType === "video";
+  return (
+    <motion.div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Chamada com ${p.name}`}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      onClick={p.showVideo ? p.onToggleControls : undefined}
+      className={`fixed inset-0 z-[202] flex flex-col text-white safe-top safe-bottom ${p.showVideo ? "" : "bg-[#0e0a0a]"}`}
+    >
+      {!p.showVideo && (
+        <>
+          {p.photo && <img src={p.photo} alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover blur-2xl scale-110 opacity-35" />}
+          <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/30 to-black/85" />
+        </>
+      )}
+      {p.showVideo && (
+        <div className={`absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-black/60 to-transparent pointer-events-none transition-opacity ${p.controlsVisible ? "opacity-100" : "opacity-0"}`} />
+      )}
+
+      {/* Topo */}
+      <div className={`relative flex items-center justify-between px-3 pt-3 transition-opacity ${p.controlsVisible ? "opacity-100" : "opacity-0 pointer-events-none"}`}>
+        <button type="button" onClick={(e) => { e.stopPropagation(); p.onMinimize(); }} disabled={p.ended}
+          aria-label="Minimizar chamada e voltar à conversa"
+          className="w-11 h-11 rounded-full flex items-center justify-center hover:bg-white/10 disabled:opacity-0">
+          <ChevronDown className="w-7 h-7" />
+        </button>
+        <span className="text-[13px] text-white/75 flex items-center gap-1.5">
+          {isVideo ? <Video className="w-3.5 h-3.5" /> : <Phone className="w-3.5 h-3.5" />}
+          Chamada de {isVideo ? "vídeo" : "voz"} AngoTinder
+        </span>
+        <span className="w-11" aria-hidden="true" />
+      </div>
+
+      {/* Nome e estado */}
+      <div className={`relative flex flex-col items-center text-center px-6 transition-opacity ${p.showVideo ? "mt-2" : "mt-[10vh]"} ${p.controlsVisible ? "opacity-100" : "opacity-0"}`}>
+        <h2 className={`font-display font-bold tracking-[-0.02em] leading-tight drop-shadow ${p.showVideo ? "text-[24px]" : "text-[32px]"}`}>{p.name}</h2>
+        <p className={`mt-1 tabular-nums drop-shadow ${p.ended ? "text-white" : "text-white/80"}`} role="status" aria-live="polite">{p.status}</p>
+        {!p.showVideo && (
+          <div className="w-36 h-36 mt-10 rounded-full overflow-hidden ring-4 ring-white/15 bg-white/10 flex items-center justify-center text-5xl font-bold">
+            {p.photo ? <img src={p.photo} alt="" className="w-full h-full object-cover" /> : initialOf(p.name)}
+          </div>
+        )}
+        {isVideo && p.videoOff && !p.ended && (
+          <p className="mt-4 text-sm text-white/75 flex items-center gap-1.5"><VideoOff className="w-4 h-4" /> A tua câmara está desligada</p>
+        )}
+      </div>
+
+      <div className="flex-1" />
+
+      {/* Controlos */}
+      {!p.ended && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className={`relative mx-3 mb-4 rounded-[28px] bg-[#1f1b1b]/85 backdrop-blur-md px-3 pt-4 pb-3 transition-all duration-300 ${
+            p.controlsVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6 pointer-events-none"
+          }`}
+        >
+          <div className="flex items-start justify-around">
+            {isVideo ? (
+              <CallControl label="Inverter" onClick={p.onFlipCamera}><RefreshCw className="w-6 h-6" /></CallControl>
+            ) : (
+              <CallControl label="Altifalante" onClick={p.onToggleSpeaker} active={p.speakerOn}><Volume2 className="w-6 h-6" /></CallControl>
+            )}
+            {isVideo ? (
+              <CallControl label={p.videoOff ? "Ligar câmara" : "Câmara"} onClick={p.onToggleVideo} active={p.videoOff}>
+                {p.videoOff ? <VideoOff className="w-6 h-6" /> : <Video className="w-6 h-6" />}
+              </CallControl>
+            ) : (
+              <CallControl label="Conversa" onClick={p.onMinimize}><MessageCircle className="w-6 h-6" /></CallControl>
+            )}
+            <CallControl label={p.muted ? "Sem som" : "Silenciar"} onClick={p.onToggleMute} active={p.muted}>
+              {p.muted ? <MicOff className="w-6 h-6" /> : <Mic className="w-6 h-6" />}
+            </CallControl>
+            <div className="flex flex-col items-center gap-1.5 w-16">
+              <button type="button" onClick={(e) => { e.stopPropagation(); p.onHangUp(); }} aria-label="Desligar"
+                className="w-14 h-14 rounded-full bg-[#F0383E] hover:bg-[#d92f35] flex items-center justify-center active:scale-95 transition-colors">
+                <PhoneOff className="w-6 h-6" />
+              </button>
+              <span className="text-[11px] text-white/80">Desligar</span>
+            </div>
+          </div>
+        </div>
+      )}
+    </motion.div>
   );
 }
 

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { initialOf, nameIndex } from "../utils/initials";
 import { Search, X, Star, UserCheck } from "lucide-react";
 import { useNavigate } from "react-router";
 import { motion, AnimatePresence } from "motion/react";
@@ -155,13 +156,13 @@ function UserPlaceholder({ name }: { name: string }) {
     ["#D4A017", "#5c3a00"],
     ["#006400", "#003200"],
   ];
-  const [from, to] = gradients[(name.charCodeAt(0) || 0) % gradients.length];
+  const [from, to] = gradients[nameIndex(name, gradients.length)];
   return (
     <div
       className="w-full h-full flex items-center justify-center text-2xl font-bold text-white"
       style={{ background: `linear-gradient(160deg, ${from}, ${to})` }}
     >
-      {name[0]?.toUpperCase()}
+      {initialOf(name)}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { initialOf, nameIndex } from "../utils/initials";
 import { Heart, Star, BadgeCheck, ChevronLeft } from "lucide-react";
 import { ScreenHeader, HeaderIconButton } from "./ScreenHeader";
 import { useNavigate } from "react-router";
@@ -70,9 +71,9 @@ export function TelaTopPicks() {
                 ) : (
                   <div
                     className="w-full h-full flex items-center justify-center text-5xl font-bold text-white"
-                    style={{ backgroundColor: ["#CE1126", "#8B0000", "#D4A017", "#006400"][pick.name.charCodeAt(0) % 4] }}
+                    style={{ backgroundColor: ["#CE1126", "#8B0000", "#D4A017", "#006400"][nameIndex(pick.name, 4)] }}
                   >
-                    {pick.name[0].toUpperCase()}
+                    {initialOf(pick.name)}
                   </div>
                 )}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
@@ -80,14 +81,14 @@ export function TelaTopPicks() {
                   <BadgeCheck className="absolute top-3 right-3 w-6 h-6 text-white fill-[#1C8CF0]" aria-label="Perfil verificado" />
                 )}
                 <div className="absolute top-3 left-3 right-11">
-                  <span className="inline-block max-w-full truncate bg-white/90 text-foreground backdrop-blur-sm px-2.5 py-1 rounded-full text-xs font-semibold">
+                  <span className="inline-block max-w-full truncate bg-white/90 text-[#1c1712] backdrop-blur-sm px-2.5 py-1 rounded-full text-xs font-semibold">
                     {pick.reason}
                   </span>
                 </div>
                 <div className="absolute bottom-0 left-0 right-0 p-3">
                   <div className="flex items-end justify-between gap-2">
                     <div className="min-w-0">
-                      <h3 className="text-white font-bold text-[17px] leading-tight truncate">{pick.name}, {pick.age}</h3>
+                      <h3 className="text-white font-bold text-[17px] leading-tight truncate">{[pick.name, pick.age].filter(Boolean).join(", ")}</h3>
                       <p className="text-white/80 text-[13px] font-medium truncate">{pick.location}</p>
                     </div>
                     <button

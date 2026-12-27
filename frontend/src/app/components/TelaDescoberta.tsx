@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { nameIndex } from "../utils/initials";
 import { Heart, X, MapPin, Briefcase, Star, RotateCcw, Sliders, UserPlus, UserCheck, BadgeCheck, ChevronUp } from "lucide-react";
 import { ProfileModal } from "./ProfileModal";
 import { Button } from "./ui/button";
@@ -39,7 +40,7 @@ function PhotoPlaceholder({ name, className = "" }: { name: string; className?: 
     ["#006400", "#003200"],
     ["#003E7E", "#001030"],
   ];
-  const [from, to] = gradients[(name.charCodeAt(0) || 0) % gradients.length];
+  const [from, to] = gradients[nameIndex(name, gradients.length)];
   const initials = name.split(" ").filter(Boolean).slice(0, 2).map((n) => n[0]).join("").toUpperCase() || "?";
   return (
     <div
